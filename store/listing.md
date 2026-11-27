@@ -119,6 +119,18 @@ Settings import and export — as a file, via the clipboard or from a URL: a bac
 Works only on sites you add in the settings: access is requested for each site separately.
 No data is collected: settings stay in your browser, pages are processed locally.
 
+### Что нового в 1.11.0 / What's new in 1.11.0
+
+RU:
+• Релизы Jira: метки не для релиза — задачи с ними (автотесты, инструменты, документация) отмечаются в строках списка,
+  над списком — сколько их, в фильтре — чип «не для релиза» для копирования и поиска. С обязательной меткой — «проверьте метки».
+• Задачи Jira: красное предупреждение, если у задачи с заполненным Fix versions метка не для релиза.
+
+EN:
+• Jira releases: not-for-release labels — issues with them (autotests, tools, docs) are marked in the list rows,
+  the count is shown above the list, and a "not for release" filter chip helps copy and search them. With a required label — "check labels".
+• Jira issues: a red warning when an issue with Fix versions set has a not-for-release label.
+
 ### Что нового в 1.10.0 / What's new in 1.10.0
 
 RU:
