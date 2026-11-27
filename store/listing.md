@@ -39,7 +39,8 @@ Merge requests (GitLab, включая self-hosted):
   чтобы запустить preview-окружение.
 • Метки задач под названием в таблицах на странице задачи (Child work items эпика): все, обязательные — первыми;
   над таблицей — фильтр по меткам, как в релизе.
-• Предупреждение, если у задачи нет ни одной из обязательных меток.
+• Предупреждение, если у задачи нет ни одной из обязательных меток, и если задача с меткой не для релиза
+  (автотесты, инструменты, документация) попала в релиз.
 • Статус, метки и название поля с MR настраиваются.
 
 Релизы Jira (Jira Cloud):
@@ -50,6 +51,8 @@ Merge requests (GitLab, включая self-hosted):
 • Кнопка «Посмотреть MR» из поля задачи прямо в строках списка релиза, справа от статуса.
 • Копирование отфильтрованных задач («KEY — название») и ссылка на тот же отбор в поиске Jira.
 • Чек-лист: чекбокс в строке, чтобы отметить задачу для себя при проверке релиза; сбрасывается перезагрузкой страницы.
+• Метки не для релиза: задачи с ними отмечаются в строках, над списком — сколько их, чип «не для релиза» —
+  чтобы найти и исключить из релиза автотесты, инструменты и документацию.
 
 Переходы:
 • Переход с текущей страницы на связанную по вашим правилам: id, slug или окружение из адреса
@@ -90,7 +93,8 @@ Jira issues (Jira Cloud):
   to start a preview environment.
 • Issue labels under the summary in tables on an issue page (an epic's Child work items): all of them,
   required ones first; above the table — a labels filter, as on a release page.
-• A warning when an issue has none of the required labels.
+• A warning when an issue has none of the required labels, or when an issue with a not-for-release label
+  (autotests, tools, docs) is in a release.
 • Status, labels and the MR field name are configurable.
 
 Jira releases (Jira Cloud):
@@ -101,6 +105,8 @@ Jira releases (Jira Cloud):
 • "View MR" button for the MR from the issue field right in the release list rows, next to the status.
 • Copy the filtered issues ("KEY — summary") and open the same selection in Jira search.
 • Checklist: a checkbox in each row to tick off issues for yourself while checking a release; reloading the page clears it.
+• Not-for-release labels: such issues are marked in the rows, the count is shown above the list, and a "not for release"
+  chip helps find and remove autotests, tools and docs from the release.
 
 Redirects:
 • Jump from the current page to a related one by your rules: the id, slug or environment from the URL

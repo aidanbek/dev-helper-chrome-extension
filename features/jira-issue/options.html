@@ -56,6 +56,14 @@
     фичи «Релизы Jira». Не заданы обязательные метки или поле с метками не видно в задаче — предупреждения нет.
     В выпадающем списке поля с метками обязательные выделены и подписаны.
   </p>
+  <p class="hint">
+    Если у задачи метка из настройки «Метки не для релиза» фичи «Релизы Jira» и заполнено поле версий — вместо
+    жёлтого блока красный «Не для релиза»: задачу нужно убрать из релиза. Есть и обязательная метка — жёлтый
+    «Проверьте метки». Поле версий не видно в задаче или пустое — предупреждения о метке не для релиза нет.
+  </p>
+  <label for="jira-fixVersionsField">Поле с версиями</label>
+  <input type="text" id="jira-fixVersionsField" data-field="fixVersionsField" placeholder="Fix versions" spellcheck="false">
+  <p class="hint">Название поля, как в задаче, без учёта регистра. Пусто — «Fix versions».</p>
   <label for="jira-labelsProjects">Проекты</label>
   <input type="text" id="jira-labelsProjects" data-field="labelsProjects" data-tags placeholder="PRJ, SHOP" spellcheck="false">
   <p class="hint">

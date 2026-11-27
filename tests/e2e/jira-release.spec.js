@@ -1,4 +1,4 @@
-// Фича «Релизы Jira» на фейковой Jira: чек-лист задач в строках списка релиза.
+// Фича «Релизы Jira» на фейковой Jira: чек-лист задач и метки не для релиза в строках списка релиза.
 const { test, expect } = require('./support/fixtures');
 const { HOST, ISSUES, fakeJira } = require('./support/jira');
 
@@ -10,9 +10,9 @@ function row(page, key) {
   return page.locator('.row', { has: page.locator('a[href="/browse/' + key + '"]') });
 }
 
-async function openRelease(context, page, ext, settings = {}) {
+async function openRelease(context, page, ext, settings = {}, issues = ISSUES) {
   await ext.enableOn('jiraRelease', HOST, settings);
-  const url = await fakeJira(context);
+  const url = await fakeJira(context, issues);
   await page.goto(url);
   await expect(page.locator(BAR)).toBeVisible();
   return url;
@@ -91,5 +91,78 @@ test.describe('чек-лист задач', () => {
     await openRelease(context, page, ext, { rowChecklist: false });
     await expect(page.locator('.dhr-row-labels').first()).toBeVisible();
     await expect(page.locator(CHECK)).toHaveCount(0);
+  });
+});
+
+test.describe('метки не для релиза', () => {
+  const RELEASE_ISSUES = [
+    { key: 'PRJ-1', summary: 'Fix login form', status: 'Done', labels: ['back'] },
+    { key: 'PRJ-2', summary: 'Add checkout autotests', status: 'Done', labels: ['autotest'] },
+    { key: 'PRJ-3', summary: 'Update cart docs', status: 'Done', labels: ['front', 'docs'] },
+    { key: 'PRJ-4', summary: 'Update price import', status: 'Done', labels: [] }
+  ];
+  const SETTINGS = { requiredLabels: 'back, front', excludedLabels: 'autotest, docs' };
+  const BADGE = '.dhr-row-release';
+  const ALERT = '.dhr-release-alert';
+  const NO_RELEASE_CHIP = BAR + ' .dhl-chips [data-label=" no-release"]';
+  const NO_REQUIRED_CHIP = BAR + ' .dhl-chips [data-label=" no-required"]';
+
+  test('отметка в строке: «не для релиза» и «проверьте метки» при конфликте', async ({ context, page, ext }) => {
+    await openRelease(context, page, ext, SETTINGS, RELEASE_ISSUES);
+
+    await expect(row(page, 'PRJ-2').locator(BADGE)).toHaveText('не для релиза');
+    await expect(row(page, 'PRJ-2').locator(BADGE)).toHaveAttribute('data-state', 'exclude');
+    await expect(row(page, 'PRJ-3').locator(BADGE)).toHaveText('проверьте метки');
+    await expect(row(page, 'PRJ-3').locator(BADGE)).toHaveAttribute('data-state', 'conflict');
+    await expect(row(page, 'PRJ-1').locator(BADGE)).toHaveCount(0);
+    await expect(row(page, 'PRJ-4').locator(BADGE)).toHaveCount(0);
+    await expect(row(page, 'PRJ-2').locator('.dhl-label.dhl-not-release')).toHaveText('autotest');
+  });
+
+  test('предупреждение над списком считает задачи и показывает их по клику', async ({ context, page, ext }) => {
+    await openRelease(context, page, ext, SETTINGS, RELEASE_ISSUES);
+
+    const alert = page.locator(ALERT);
+    await expect(alert).toContainText('1 задача не для релиза');
+    await expect(alert).toContainText('1 задача с обязательной меткой и меткой не для релиза');
+
+    await alert.click();
+    await expect(page.locator(NO_RELEASE_CHIP)).toHaveClass(/dhl-selected/);
+    await expect(row(page, 'PRJ-2')).toBeVisible();
+    await expect(row(page, 'PRJ-3')).toBeVisible();
+    await expect(row(page, 'PRJ-1')).toBeHidden();
+    await expect(row(page, 'PRJ-4')).toBeHidden();
+    expect(await page.evaluate(() => document.body.dataset.opened)).toBeUndefined();
+  });
+
+  test('чип «не для релиза» и «без обязательных меток» без нерелизных задач', async ({ context, page, ext }) => {
+    await openRelease(context, page, ext, SETTINGS, RELEASE_ISSUES);
+
+    await expect(page.locator(NO_RELEASE_CHIP)).toHaveText('не для релиза · 2');
+    await expect(page.locator(NO_REQUIRED_CHIP)).toHaveText('без обязательных меток · 1');
+
+    await page.locator(NO_REQUIRED_CHIP).click();
+    await expect(row(page, 'PRJ-4')).toBeVisible();
+    await expect(row(page, 'PRJ-2')).toBeHidden();
+    await page.locator(NO_REQUIRED_CHIP).click();
+
+    await page.locator(NO_RELEASE_CHIP).click();
+    await expect(page.locator(BAR + ' [data-action="copy"]')).toHaveText('Скопировать задачи (2)');
+    await expect.poll(async () => decodeURIComponent(await page.locator(BAR + ' a.dhr-action').getAttribute('href')))
+      .toContain('labels in ("autotest", "docs")');
+  });
+
+  test('без настройки отметок нет, включение — без перезагрузки', async ({ context, page, ext }) => {
+    await openRelease(context, page, ext, { requiredLabels: 'back, front' }, RELEASE_ISSUES);
+
+    await expect(page.locator(NO_REQUIRED_CHIP)).toHaveText('без обязательных меток · 2');
+    await expect(page.locator(BADGE)).toHaveCount(0);
+    await expect(page.locator(ALERT)).toHaveCount(0);
+    await expect(page.locator(NO_RELEASE_CHIP)).toHaveCount(0);
+
+    await ext.setStorage({ 'jiraRelease.excludedLabels': 'autotest' });
+    await expect(row(page, 'PRJ-2').locator(BADGE)).toHaveText('не для релиза');
+    await expect(page.locator(ALERT)).toContainText('1 задача не для релиза');
+    await expect(page.locator(BADGE)).toHaveCount(1);
   });
 });

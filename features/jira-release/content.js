@@ -12,15 +12,20 @@
   const ROW_LABELS_CLASS = 'dhr-row-labels';
   const ROW_MRS_CLASS = 'dhr-row-mrs';
   const ROW_CHECK_CLASS = 'dhr-row-check';
+  const ROW_RELEASE_CLASS = 'dhr-row-release';
+  const ALERT_CLASS = 'dhr-release-alert';
   // Наши блоки в строках: в них не ищем ключи задач и название
-  const OWN_SELECTOR = '.' + BAR_CLASS + ', .' + ROW_LABELS_CLASS + ', .' + ROW_MRS_CLASS + ', .' + ROW_CHECK_CLASS;
+  const OWN_SELECTOR = [BAR_CLASS, ROW_LABELS_CLASS, ROW_MRS_CLASS, ROW_CHECK_CLASS, ROW_RELEASE_CLASS, ALERT_CLASS]
+    .map((name) => '.' + name)
+    .join(', ');
+  const ROW_RELEASE_TEXT = { exclude: 'не для релиза', conflict: 'проверьте метки' };
   // Атрибут, а не класс: React перезаписывает className строк при перерисовке, чужие атрибуты не трогает
   const HIDDEN_ATTR = 'data-dhr-hidden';
   // Отмеченная в чек-листе строка
   const TICKED_ATTR = 'data-dhr-ticked';
   const normalize = DevHelper.normalize;
   const { escapeHtml } = DevHelper.clipboard;
-  const { NO_LABELS, NO_REQUIRED, isRequired, parseRequired, setHidden } = DevHelper.labelFilter;
+  const { NO_LABELS, NO_REQUIRED, NO_RELEASE, isRequired, parseRequired, releaseState, setHidden } = DevHelper.labelFilter;
 
   const VERSION_RE = /\/versions\/(\d+)/;
   const KEY_RE = /^[A-Z][A-Z0-9_]*-\d+$/;
@@ -187,8 +192,12 @@
     return parseRequired(settings && settings.requiredLabels);
   }
 
-  function matches(key, required) {
-    return filter.matches(labelsByKey.get(key), required);
+  function excludedLabels() {
+    return parseRequired(settings && settings.excludedLabels);
+  }
+
+  function matches(key, required, excluded) {
+    return filter.matches(labelsByKey.get(key), required, excluded);
   }
 
   // ---------- поиск Jira ----------
@@ -198,30 +207,35 @@
   }
 
   // Метки в JQL сравниваются как есть — к обязательным из настроек добавляем их написания из задач релиза
-  function requiredJql(required) {
-    const variants = new Set(required);
+  function labelsJql(list) {
+    const variants = new Set(list);
     labelsByKey.forEach((labels) => labels.forEach((label) => {
-      if (isRequired(label, required)) variants.add(label);
+      if (isRequired(label, list)) variants.add(label);
     }));
     return '(' + Array.from(variants).map(jqlString).join(', ') + ')';
   }
 
   // labels != x и labels not in (…) в JQL не находят задачи без меток — добавляем их явно
-  function chipJql(chip, required, negate) {
+  function chipJql(chip, required, excluded, negate) {
     if (chip === NO_LABELS) return negate ? 'labels is not EMPTY' : 'labels is EMPTY';
     if (chip === NO_REQUIRED) {
-      const list = requiredJql(required);
-      return negate ? 'labels in ' + list : '(labels is EMPTY OR labels not in ' + list + ')';
+      const lists = [required, excluded].filter((list) => list.length).map(labelsJql);
+      if (negate) return '(' + lists.map((list) => 'labels in ' + list).join(' OR ') + ')';
+      return '(labels is EMPTY OR (' + lists.map((list) => 'labels not in ' + list).join(' AND ') + '))';
+    }
+    if (chip === NO_RELEASE) {
+      const list = labelsJql(excluded);
+      return negate ? '(labels is EMPTY OR labels not in ' + list + ')' : 'labels in ' + list;
     }
     return negate ? '(labels is EMPTY OR labels not in (' + jqlString(chip) + '))' : 'labels = ' + jqlString(chip);
   }
 
   // Тот же отбор, что в фильтре, — для поиска Jira, где видны все задачи и колонки
-  function searchUrl(required) {
+  function searchUrl(required, excluded) {
     const parts = ['fixVersion = ' + version];
-    const included = filter.chipsBy('include').map((chip) => chipJql(chip, required, false));
+    const included = filter.chipsBy('include').map((chip) => chipJql(chip, required, excluded, false));
     if (included.length) parts.push('(' + included.join(filter.mode === 'and' ? ' AND ' : ' OR ') + ')');
-    filter.chipsBy('exclude').forEach((chip) => parts.push(chipJql(chip, required, true)));
+    filter.chipsBy('exclude').forEach((chip) => parts.push(chipJql(chip, required, excluded, true)));
     return location.origin + '/issues/?jql=' + encodeURIComponent(parts.join(' AND ') + ' ORDER BY key');
   }
 
@@ -231,11 +245,12 @@
   // Порядок — как в списке, затем ещё не показанные по ключу
   function matchingKeys() {
     const required = requiredLabels();
+    const excluded = excludedLabels();
     const keys = new Set(Array.from(findRows().values()));
     Array.from(labelsByKey.keys())
       .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
       .forEach((key) => keys.add(key));
-    return Array.from(keys).filter((key) => matches(key, required));
+    return Array.from(keys).filter((key) => matches(key, required, excluded));
   }
 
   // «KEY — название», по строке на задачу; в HTML ключ — ссылка на задачу
@@ -281,7 +296,7 @@
   }
 
   // Чипы — метки задач релиза (всех, не только показанных в списке)
-  function renderBar(bar, chips, shown, total, onPage, required) {
+  function renderBar(bar, chips, shown, total, onPage, required, excluded) {
     filter.renderBar(bar, chips);
     // Счётчики — по всем задачам релиза; в списке Jira их может быть меньше, пока он не догружен
     const parts = [];
@@ -296,7 +311,7 @@
     copy.disabled = !shown;
 
     const search = bar.querySelector('a.dhr-action');
-    const href = searchUrl(required);
+    const href = searchUrl(required, excluded);
     if (search.getAttribute('href') !== href) search.setAttribute('href', href);
   }
 
@@ -317,7 +332,7 @@
 
   // Метки задачи в строке — все, по алфавиту, сразу после названия. Обязательные выделены как в чипах.
   // Без меток блок не показываем; пересобираем только при изменении
-  function renderRowLabels(row, key, required, show) {
+  function renderRowLabels(row, key, required, excluded, show) {
     let block = row.querySelector('.' + ROW_LABELS_CLASS);
     const labels = show ? labelsByKey.get(key).slice().sort((a, b) => a.localeCompare(b)) : [];
     if (!labels.length) {
@@ -330,10 +345,90 @@
     if (!block) block = buildRowLabels();
     if (summary.nextElementSibling !== block) summary.insertAdjacentElement('afterend', block);
 
-    const signature = JSON.stringify([labels, required, labels.map(filter.stateOf)]);
+    const signature = JSON.stringify([labels, required, excluded, labels.map(filter.stateOf)]);
     if (block.dataset.signature === signature) return;
     block.dataset.signature = signature;
-    block.replaceChildren(...labels.map((label) => filter.buildLabel(label, required)));
+    block.replaceChildren(...labels.map((label) => filter.buildLabel(label, required, excluded)));
+  }
+
+  function renderRowRelease(row, key, required, excluded) {
+    let badge = row.querySelector('.' + ROW_RELEASE_CLASS);
+    const state = releaseState(labelsByKey.get(key), required, excluded);
+    if (!state) {
+      if (badge) badge.remove();
+      return;
+    }
+    const summary = summaryOf(row);
+    if (!summary) return;
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.className = ROW_RELEASE_CLASS;
+      stopRowEvents(badge);
+      badge.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+    }
+    if (summary.previousElementSibling !== badge) summary.insertAdjacentElement('beforebegin', badge);
+    if (badge.dataset.state !== state) badge.dataset.state = state;
+    const text = ROW_RELEASE_TEXT[state];
+    if (badge.textContent !== text) badge.textContent = text;
+    const hint = state === 'exclude'
+      ? 'У задачи метка не для релиза — уберите задачу из релиза (Fix versions)'
+      : 'У задачи и обязательная метка, и метка не для релиза — проверьте метки';
+    if (badge.title !== hint) badge.title = hint;
+  }
+
+  function releaseCounts(required, excluded) {
+    const counts = { exclude: 0, conflict: 0 };
+    if (!excluded.length) return counts;
+    labelsByKey.forEach((labels) => {
+      const state = releaseState(labels, required, excluded);
+      if (state) counts[state]++;
+    });
+    return counts;
+  }
+
+  function plural(n, one, few, many) {
+    const tens = n % 100;
+    const units = n % 10;
+    if (tens >= 11 && tens <= 14) return many;
+    if (units === 1) return one;
+    if (units >= 2 && units <= 4) return few;
+    return many;
+  }
+
+  function alertText(counts) {
+    const parts = [];
+    if (counts.exclude) {
+      parts.push(counts.exclude + ' ' + plural(counts.exclude, 'задача', 'задачи', 'задач') + ' не для релиза — уберите из релиза');
+    }
+    if (counts.conflict) {
+      parts.push(counts.conflict + ' ' + plural(counts.conflict, 'задача', 'задачи', 'задач')
+        + ' с обязательной меткой и меткой не для релиза — проверьте метки');
+    }
+    return parts.length ? '⚠ ' + parts.join('; ') : '';
+  }
+
+  function renderAlert(bar, counts) {
+    let alert = bar.previousElementSibling;
+    if (!alert || !alert.classList.contains(ALERT_CLASS)) alert = null;
+    const text = alertText(counts);
+    if (!text) {
+      if (alert) alert.remove();
+      return;
+    }
+    if (!alert) {
+      alert = document.createElement('button');
+      alert.type = 'button';
+      alert.className = ALERT_CLASS;
+      alert.title = 'Показать только задачи не для релиза';
+      alert.addEventListener('click', () => {
+        if (filter.stateOf(NO_RELEASE) !== 'include') filter.toggle(NO_RELEASE, false);
+      });
+      bar.insertAdjacentElement('beforebegin', alert);
+    }
+    if (alert.textContent !== text) alert.textContent = text;
   }
 
   // Строка Jira целиком кликабельна (открывает задачу), а над названием Jira показывает тултип у курсора.
@@ -471,6 +566,7 @@
     const rows = findRows();
     const bars = Array.from(document.querySelectorAll('.' + BAR_CLASS));
     if (!rows.size) {
+      document.querySelectorAll('.' + ALERT_CLASS).forEach((alert) => alert.remove());
       bars.forEach((bar) => bar.remove());
       return;
     }
@@ -483,22 +579,28 @@
       log('фильтр меток релиза вставлен');
     }
     bars.filter((other) => other !== bar).forEach((other) => other.remove());
+    document.querySelectorAll('.' + ALERT_CLASS).forEach((alert) => {
+      if (alert.nextElementSibling !== bar) alert.remove();
+    });
 
     // Выбранная метка могла пропасть из списка — не оставляем невидимый фильтр
     const required = requiredLabels();
+    const excluded = excludedLabels();
     const keys = Array.from(labelsByKey.keys());
-    const chips = filter.chipsFor(keys.map((key) => labelsByKey.get(key)), required);
+    const chips = filter.chipsFor(keys.map((key) => labelsByKey.get(key)), required, excluded);
     filter.retain(new Set(chips.map((chip) => chip.label)));
 
-    const shown = keys.filter((key) => matches(key, required)).length;
+    const shown = keys.filter((key) => matches(key, required, excluded)).length;
     rows.forEach((key, row) => {
-      setHidden(row, HIDDEN_ATTR, !matches(key, required));
-      renderRowLabels(row, key, required, settings.rowLabels);
+      setHidden(row, HIDDEN_ATTR, !matches(key, required, excluded));
+      renderRowLabels(row, key, required, excluded, settings.rowLabels);
+      renderRowRelease(row, key, required, excluded);
       renderRowMrs(row, key, settings.rowMrLinks);
       renderRowCheck(row, key, settings.rowChecklist);
     });
+    const rowBlocks = [ROW_LABELS_CLASS, ROW_MRS_CLASS, ROW_CHECK_CLASS, ROW_RELEASE_CLASS].map((name) => '.' + name).join(', ');
     // Блоки меток, MR и чекбоксы в строках, которые больше не строки списка
-    document.querySelectorAll('.' + ROW_LABELS_CLASS + ', .' + ROW_MRS_CLASS + ', .' + ROW_CHECK_CLASS).forEach((block) => {
+    document.querySelectorAll(rowBlocks).forEach((block) => {
       const row = Array.from(rows.keys()).find((candidate) => candidate.contains(block));
       if (!row) block.remove();
     });
@@ -510,7 +612,8 @@
       if (!rows.has(row)) row.removeAttribute(TICKED_ATTR);
     });
 
-    renderBar(bar, chips, shown, keys.length, new Set(rows.values()).size, required);
+    renderBar(bar, chips, shown, keys.length, new Set(rows.values()).size, required, excluded);
+    renderAlert(bar, releaseCounts(required, excluded));
     if (error) filter.setStatus(bar, 'Не удалось обновить метки: ' + error, true);
     else if (settings.rowMrLinks && mrNote) filter.setStatus(bar, mrNote, true);
   }

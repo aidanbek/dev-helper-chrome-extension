@@ -15,10 +15,14 @@
   // Вариант в списке меток — атрибут, а не класс: React перезаписывает className, чужие атрибуты не трогает
   const REQUIRED_OPTION_ATTR = 'data-dhj-required-option';
   const WARNING_TEXT = '⚠ Нет обязательной метки';
+  const EXCLUDE_TEXT = '⛔ Не для релиза: метка ';
+  const CONFLICT_TEXT = '⚠ Проверьте метки: есть и обязательная метка, и метка не для релиза';
   // Обязательные метки — общие с фичей «Релизы Jira», задаются в её настройках
   const RELEASE_ID = 'jiraRelease';
-  const RELEASE_DEFAULTS = { requiredLabels: '' };
-  const { isRequired, parseRequired } = DevHelper.labelFilter;
+  const RELEASE_DEFAULTS = { requiredLabels: '', excludedLabels: '' };
+  const { isRequired, hasRequired, parseRequired } = DevHelper.labelFilter;
+  const EMPTY_VALUES = ['none', 'нет', 'отсутствует'];
+  const VERSION_LINK = 'a[href*="/versions/"], a[href*="fixVersion"]';
 
   // Кнопки блока в порядке показа. Обе открывают MR из поля задачи с меткой, дальше — фича «Merge requests»
   const BUTTONS = [
@@ -102,13 +106,24 @@
 
   // Метки задачи: тексты листовых элементов поля без заголовка (чипы меток — ссылки с текстом метки).
   // null — поля нет на странице, метки неизвестны
-  function labelsOf(anchor, fieldName) {
-    const field = findField(anchor, normalize(fieldName));
-    if (!field) return null;
+  function valuesIn(field) {
     return Array.from(field.querySelectorAll('*'))
       .filter((el) => !el.children.length && !el.closest(FIELD_HEADING) && !el.closest(LABELS_MENU))
       .map((el) => normalize(el.textContent))
       .filter(Boolean);
+  }
+
+  function labelsOf(anchor, fieldName) {
+    const field = findField(anchor, normalize(fieldName));
+    return field ? valuesIn(field) : null;
+  }
+
+  function hasFixVersion(anchor) {
+    const current = settings || feature.defaults;
+    const field = findField(anchor, normalize(current.fixVersionsField || feature.defaults.fixVersionsField));
+    if (!field) return false;
+    if (field.querySelector(VERSION_LINK)) return true;
+    return valuesIn(field).some((value) => !EMPTY_VALUES.includes(value));
   }
 
   // Метки Jira без пробелов — разделяем и запятыми, и пробелами
@@ -133,20 +148,35 @@
 
   // Обязательные метки из настроек; предупреждение выключено или задача не из заданных проектов — как будто их нет.
   // Проект задачи не узнали, а проекты заданы — тоже не показываем: лучше промолчать, чем предупредить не там
-  function activeRequired(anchor) {
+  function warningApplies(anchor) {
     const current = settings || feature.defaults;
-    if (!current.labelsWarning) return [];
+    if (!current.labelsWarning) return false;
     const projects = parseLabels(current.labelsProjects).map((key) => key.toUpperCase());
-    if (projects.length && !projects.includes(projectOf(anchor))) return [];
-    return parseRequired(requiredValue);
+    return !projects.length || projects.includes(projectOf(anchor));
+  }
+
+  function activeRequired(anchor) {
+    return warningApplies(anchor) ? parseRequired(requiredValue) : [];
   }
 
   // Поля нет на странице (свёрнуто в «More fields») — метки неизвестны, зря не предупреждаем
-  function missesRequired(anchor) {
-    const required = activeRequired(anchor);
-    if (!required.length) return false;
+  function warningOf(anchor) {
+    if (!warningApplies(anchor)) return null;
+    const required = parseRequired(requiredValue);
+    const excluded = parseRequired(excludedValue);
+    if (!required.length && !excluded.length) return null;
     const labels = labelsOf(anchor, (settings || feature.defaults).labelsField || feature.defaults.labelsField);
-    return !!labels && !labels.some((label) => isRequired(label, required));
+    if (!labels) return null;
+    const notRelease = labels.filter((label) => isRequired(label, excluded));
+    if (notRelease.length) {
+      if (!hasFixVersion(anchor)) return null;
+      if (hasRequired(labels, required)) {
+        return { kind: 'conflict', text: CONFLICT_TEXT + ' (' + notRelease.join(', ') + ')' };
+      }
+      return { kind: 'exclude', text: EXCLUDE_TEXT + notRelease.join(', ') + ' — уберите задачу из релиза (Fix versions)' };
+    }
+    if (required.length && !hasRequired(labels, required)) return { kind: 'missing', text: WARNING_TEXT };
+    return null;
   }
 
   // Выделяем обязательные метки в выпадающем списке редактора поля. Пишем только при изменении
@@ -256,14 +286,15 @@
     return null;
   }
 
-  function renderWarning(place) {
+  function renderWarning(place, spec) {
     let warning = ownAfter(place, WARNING_CLASS);
     if (!warning) {
       warning = document.createElement('div');
       warning.className = WARNING_CLASS;
       place.insertAdjacentElement('afterend', warning);
     }
-    if (warning.textContent !== WARNING_TEXT) warning.textContent = WARNING_TEXT;
+    if (warning.dataset.kind !== spec.kind) warning.dataset.kind = spec.kind;
+    if (warning.textContent !== spec.text) warning.textContent = spec.text;
     return warning;
   }
 
@@ -274,10 +305,10 @@
     document.querySelectorAll(STATUS_ANCHOR).forEach((anchor) => {
       markRequiredOptions(anchor);
       const kinds = kindsFor(anchor);
-      const missing = missesRequired(anchor);
-      if (!kinds.length && !missing) return;
+      const spec = warningOf(anchor);
+      if (!kinds.length && !spec) return;
       const place = statusRow(anchor);
-      const warning = missing ? renderWarning(place) : null;
+      const warning = spec ? renderWarning(place, spec) : null;
       if (warning) stale.delete(warning);
       if (!kinds.length) return;
       let block = ownAfter(place, BLOCK_CLASS);
@@ -303,6 +334,7 @@
   // До загрузки настроек ничего не вставляем — иначе у выключенной фичи мелькнёт кнопка
   let settings = null;
   let requiredValue = '';
+  let excludedValue = '';
   let scheduled = false;
 
   function active() {
@@ -326,13 +358,15 @@
 
   DevHelper.storage.getFeature(RELEASE_ID, RELEASE_DEFAULTS).then((values) => {
     requiredValue = values.requiredLabels;
+    excludedValue = values.excludedLabels;
     sync();
   });
 
   try {
     DevHelper.storage.onFeatureChanged(RELEASE_ID, (changes) => {
-      if (!('requiredLabels' in changes)) return;
-      requiredValue = changes.requiredLabels;
+      if (!('requiredLabels' in changes) && !('excludedLabels' in changes)) return;
+      if ('requiredLabels' in changes) requiredValue = changes.requiredLabels;
+      if ('excludedLabels' in changes) excludedValue = changes.excludedLabels;
       sync();
     });
     DevHelper.storage.onFeatureChanged(feature.id, (changes) => {

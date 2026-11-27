@@ -60,6 +60,12 @@
   border-style: dashed;
 }
 
+.dhl-chip.dhl-not-release:not(.dhl-selected):not(.dhl-excluded) {
+  border-color: var(--ds-border-danger, #e2483d);
+  color: var(--ds-text-danger, #ae2e24);
+  font-weight: 600;
+}
+
 /* Исключённая метка (Shift+клик) — задачи с ней скрыты */
 .dhl-chip.dhl-excluded {
   border-color: var(--ds-border-danger, #e2483d);
@@ -109,6 +115,12 @@
 /* Обязательная метка — чуть заметнее остальных, но тише чипов фильтра */
 .dhl-label.dhl-required {
   color: var(--ds-text-subtle, #44546f) !important;
+  font-weight: 500;
+}
+
+.dhl-label.dhl-not-release {
+  background: var(--ds-background-danger, #ffeceb);
+  color: var(--ds-text-danger, #ae2e24) !important;
   font-weight: 500;
 }
 

@@ -10,6 +10,7 @@
   // Псевдометки чипов «без меток» и «без обязательных меток»: в метках Jira пробелов не бывает
   const NO_LABELS = ' none';
   const NO_REQUIRED = ' no-required';
+  const NO_RELEASE = ' no-release';
 
   const CHIP_CLASS = 'dhl-chip';
   const LABEL_CLASS = 'dhl-label';
@@ -30,10 +31,16 @@
     return labels.some((label) => isRequired(label, required));
   }
 
+  function releaseState(labels, required, excluded = []) {
+    if (!labels || !hasRequired(labels, excluded)) return '';
+    return hasRequired(labels, required) ? 'conflict' : 'exclude';
+  }
+
   // Подходит ли задача под чип: обычная метка или служебные «без меток» / «без обязательных меток»
-  function hasChip(labels, chip, required) {
+  function hasChip(labels, chip, required, excluded = []) {
     if (chip === NO_LABELS) return !labels.length;
-    if (chip === NO_REQUIRED) return !hasRequired(labels, required);
+    if (chip === NO_REQUIRED) return !hasRequired(labels, required) && !hasRequired(labels, excluded);
+    if (chip === NO_RELEASE) return hasRequired(labels, excluded);
     return labels.includes(chip);
   }
 
@@ -65,9 +72,9 @@
 
     // Исключённые чипы скрывают задачу всегда; из включённых нужна хотя бы одна («ИЛИ») или все («И»).
     // Метки ещё не загружены или Jira задачу не вернула (labels — null) — задачу не скрываем
-    function matches(labels, required) {
+    function matches(labels, required, excluded = []) {
       if (!selected.size || !labels) return true;
-      const test = (chip) => hasChip(labels, chip, required);
+      const test = (chip) => hasChip(labels, chip, required, excluded);
       if (chipsBy('exclude').some(test)) return false;
       const included = chipsBy('include');
       if (!included.length) return true;
@@ -101,21 +108,32 @@
 
     // Чипы: сначала «без обязательных меток», затем метки задач с числом задач (обязательные — первыми,
     // внутри групп частые — первыми) и «без меток». Служебные чипы показываем и с нулём — ноль тоже ответ
-    function chipsFor(labelLists, required) {
+    function chipsFor(labelLists, required, excluded = []) {
       const counts = new Map();
       let noLabels = 0;
       let noRequired = 0;
+      let noRelease = 0;
       labelLists.forEach((labels) => {
         labels.forEach((label) => counts.set(label, (counts.get(label) || 0) + 1));
         if (!labels.length) noLabels++;
-        if (!hasRequired(labels, required)) noRequired++;
+        if (hasChip(labels, NO_REQUIRED, required, excluded)) noRequired++;
+        if (hasChip(labels, NO_RELEASE, required, excluded)) noRelease++;
       });
       const chips = Array.from(counts)
-        .map(([label, count]) => ({ label, text: label, count, required: isRequired(label, required) }))
+        .map(([label, count]) => ({
+          label,
+          text: label,
+          count,
+          required: isRequired(label, required),
+          notRelease: isRequired(label, excluded)
+        }))
         .sort((a, b) => b.required - a.required || b.count - a.count || a.label.localeCompare(b.label));
       chips.push({ label: NO_LABELS, text: 'без меток', count: noLabels, special: true });
       if (required.length) {
         chips.unshift({ label: NO_REQUIRED, text: 'без обязательных меток', count: noRequired, special: true });
+      }
+      if (excluded.length) {
+        chips.unshift({ label: NO_RELEASE, text: 'не для релиза', count: noRelease, special: true, notRelease: true });
       }
       return chips;
     }
@@ -165,7 +183,8 @@
           chip.classList.toggle('dhl-excluded', state === 'exclude');
           chip.classList.toggle('dhl-special', !!spec.special);
           chip.classList.toggle('dhl-required', !!spec.required);
-          chip.title = (spec.required ? 'Обязательная метка. ' : '') + CHIP_HINT;
+          chip.classList.toggle('dhl-not-release', !!spec.notRelease);
+          chip.title = (spec.required ? 'Обязательная метка. ' : spec.notRelease ? 'Не для релиза. ' : '') + CHIP_HINT;
           chip.setAttribute('aria-pressed', String(!!state));
           return chip;
         })
@@ -186,17 +205,19 @@
     }
 
     // Метка в строке работает как её чип в фильтре; выбранная и исключённая — как чипы
-    function buildLabel(label, required) {
+    function buildLabel(label, required, excluded = []) {
       const chip = document.createElement('span');
       chip.className = LABEL_CLASS;
       chip.dataset.label = label;
       chip.setAttribute('role', 'button');
       const state = selected.get(label);
       const labelRequired = isRequired(label, required);
+      const labelNotRelease = isRequired(label, excluded);
       chip.classList.toggle('dhl-required', labelRequired);
+      chip.classList.toggle('dhl-not-release', labelNotRelease);
       chip.classList.toggle('dhl-selected', state === 'include');
       chip.classList.toggle('dhl-excluded', state === 'exclude');
-      chip.title = (labelRequired ? 'Обязательная метка. ' : '') + CHIP_HINT;
+      chip.title = (labelRequired ? 'Обязательная метка. ' : labelNotRelease ? 'Не для релиза. ' : '') + CHIP_HINT;
       chip.textContent = label;
       return chip;
     }
@@ -236,5 +257,15 @@
     };
   }
 
-  DevHelper.labelFilter = { NO_LABELS, NO_REQUIRED, parseRequired, isRequired, setHidden, create };
+  DevHelper.labelFilter = {
+    NO_LABELS,
+    NO_REQUIRED,
+    NO_RELEASE,
+    parseRequired,
+    isRequired,
+    hasRequired,
+    releaseState,
+    setHidden,
+    create
+  };
 })();
