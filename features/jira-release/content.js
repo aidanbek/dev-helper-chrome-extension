@@ -315,18 +315,32 @@
     if (search.getAttribute('href') !== href) search.setAttribute('href', href);
   }
 
+  function isHiddenText(el, rowRendered) {
+    if (el.closest('[aria-hidden="true"]')) return true;
+    if (!rowRendered) return false;
+    const rect = el.getBoundingClientRect();
+    return rect.width <= 1 || rect.height <= 1;
+  }
+
+  const summaries = new WeakMap();
+
   // Название задачи — листовой элемент строки с самым длинным текстом (ключ, статус, приоритет короче)
   function summaryOf(row) {
+    const known = summaries.get(row);
+    if (known && row.contains(known)) return known;
+
+    const rowRendered = row.getClientRects().length > 0;
     let best = null;
     let bestLength = 0;
     row.querySelectorAll('*').forEach((el) => {
       if (el.children.length || el.closest(OWN_SELECTOR)) return;
       const length = (el.textContent || '').trim().length;
-      if (length > bestLength) {
+      if (length > bestLength && !isHiddenText(el, rowRendered)) {
         best = el;
         bestLength = length;
       }
     });
+    if (best && rowRendered) summaries.set(row, best);
     return best;
   }
 

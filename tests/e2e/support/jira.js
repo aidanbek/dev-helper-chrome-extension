@@ -19,11 +19,23 @@ function releaseUrl() {
   return ORIGIN + '/projects/PRJ/versions/' + VERSION + '/tab/release-report-all-issues';
 }
 
+const SR_ONLY = 'position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)';
+
+function hoverHtml(hover) {
+  if (!hover) return '';
+  const text = escapeHtml(hover.text);
+  const inner = hover.srOnly ? `<span style="${SR_ONLY}">${text}</span>•••` : text;
+  return `<button class="row-hover">${inner}</button>`;
+}
+
 // Строка, как у Jira, целиком кликабельна: клик записывает открытую задачу в body[data-opened]
 function releasePage(issues) {
   const rows = issues.map((issue) => `
       <div class="row" style="display: flex; align-items: center; gap: 8px; height: 40px"
-           onclick="document.body.dataset.opened = '${issue.key}'">
+           onclick="document.body.dataset.opened = '${issue.key}'"
+           data-hover="${escapeHtml(hoverHtml(issue.hover))}"
+           onmouseenter="this.dataset.hover && this.insertAdjacentHTML('beforeend', this.dataset.hover)"
+           onmouseleave="this.querySelectorAll('.row-hover').forEach((el) => el.remove())">
         <a href="/browse/${issue.key}">${issue.key}</a>
         <span>${escapeHtml(issue.summary)}</span>
         <span><span>${escapeHtml(issue.status)}</span></span>

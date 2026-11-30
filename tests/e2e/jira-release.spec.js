@@ -94,6 +94,33 @@ test.describe('чек-лист задач', () => {
   });
 });
 
+test.describe('метки в строке при наведении', () => {
+  const SHORT = 'Fix utils';
+
+  for (const [name, hover] of [
+    ['скрытый текст кнопки «•••»', { text: 'More actions for PRJ-1 work item', srOnly: true }],
+    ['видимый текст кнопки', { text: 'Open PRJ-1 in a new browser tab' }]
+  ]) {
+    test(name + ' длиннее названия — метки остаются после названия', async ({ context, page, ext }) => {
+      const issues = [
+        { key: 'PRJ-1', summary: SHORT, status: 'Done', labels: ['back', 'front'], hover },
+        { key: 'PRJ-2', summary: 'Update price import', status: 'Done', labels: ['back'] }
+      ];
+      await openRelease(context, page, ext, {}, issues);
+
+      const labels = row(page, 'PRJ-1').locator('.dhr-row-labels');
+      const before = labels.locator('xpath=preceding-sibling::*[1]');
+      await expect(before).toHaveText(SHORT);
+
+      await row(page, 'PRJ-1').hover();
+      await expect(row(page, 'PRJ-1').locator('.row-hover')).toBeVisible();
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      await expect(before).toHaveText(SHORT);
+      await expect(row(page, 'PRJ-1').locator('.row-hover + .dhr-row-labels')).toHaveCount(0);
+    });
+  }
+});
+
 test.describe('метки не для релиза', () => {
   const RELEASE_ISSUES = [
     { key: 'PRJ-1', summary: 'Fix login form', status: 'Done', labels: ['back'] },
