@@ -119,6 +119,14 @@ Settings import and export — as a file, via the clipboard or from a URL: a bac
 Works only on sites you add in the settings: access is requested for each site separately.
 No data is collected: settings stay in your browser, pages are processed locally.
 
+### Что нового в 1.11.1 / What's new in 1.11.1
+
+RU:
+• Релизы Jira: метки и отметка «не для релиза» в строке списка больше не уезжают вправо, когда курсор над задачей с коротким названием.
+
+EN:
+• Jira releases: labels and the "not for release" mark in a list row no longer jump to the right when hovering an issue with a short summary.
+
 ### Что нового в 1.11.0 / What's new in 1.11.0
 
 RU:
