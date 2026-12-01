@@ -119,6 +119,16 @@ Settings import and export — as a file, via the clipboard or from a URL: a bac
 Works only on sites you add in the settings: access is requested for each site separately.
 No data is collected: settings stay in your browser, pages are processed locally.
 
+### Что нового в 1.12.0 / What's new in 1.12.0
+
+RU:
+• Релизы Jira: типы задач без обязательных меток (например, эпики и подзадачи) — не попадают в чип «без обязательных меток» и в отметку «проверьте метки».
+• Задачи Jira: у задач этих типов нет предупреждения об обязательной метке.
+
+EN:
+• Jira releases: issue types without required labels (e.g. epics and subtasks) — they are left out of the "no required labels" chip and the "check labels" mark.
+• Jira issues: no required-label warning for issues of these types.
+
 ### Что нового в 1.11.1 / What's new in 1.11.1
 
 RU:
