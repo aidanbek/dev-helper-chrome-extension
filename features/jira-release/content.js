@@ -25,7 +25,8 @@
   const TICKED_ATTR = 'data-dhr-ticked';
   const normalize = DevHelper.normalize;
   const { escapeHtml } = DevHelper.clipboard;
-  const { NO_LABELS, NO_REQUIRED, NO_RELEASE, isRequired, parseRequired, releaseState, setHidden } = DevHelper.labelFilter;
+  const { NO_LABELS, NO_REQUIRED, NO_RELEASE, isRequired, parseRequired, parseTypes, isExemptType, releaseState, setHidden } =
+    DevHelper.labelFilter;
 
   const VERSION_RE = /\/versions\/(\d+)/;
   const KEY_RE = /^[A-Z][A-Z0-9_]*-\d+$/;
@@ -48,6 +49,7 @@
   let statusByKey = new Map();
   // Ключ → название задачи: копируем и задачи, которых ещё нет на странице (Jira догружает список частями)
   let summaryByKey = new Map();
+  let typeByKey = new Map();
   let mrNote = '';
   // Номер загрузки: ответ устаревшей загрузки (сменили релиз или настройки) не применяем
   let loadSeq = 0;
@@ -78,14 +80,16 @@
     const mrs = new Map();
     const statuses = new Map();
     const summaries = new Map();
+    const types = new Map();
     let token = '';
     for (let page = 0; page < MAX_PAGES; page++) {
-      const fields = mrFieldId ? 'labels,summary,status,' + mrFieldId : 'labels,summary';
+      const fields = mrFieldId ? 'labels,summary,issuetype,status,' + mrFieldId : 'labels,summary,issuetype';
       const data = await DevHelper.jiraApi.search('fixVersion = ' + id, fields, PAGE_SIZE, token);
       (data.issues || []).forEach((issue) => {
         const values = issue.fields || {};
         labels.set(issue.key, values.labels || []);
         summaries.set(issue.key, values.summary || '');
+        types.set(issue.key, (values.issuetype && values.issuetype.name) || '');
         if (mrFieldId) {
           mrs.set(issue.key, mrUrlsIn(values[mrFieldId]));
           statuses.set(issue.key, (values.status && values.status.name) || '');
@@ -94,7 +98,7 @@
       token = data.nextPageToken;
       if (!token || data.isLast) break;
     }
-    return { labels, mrs, statuses, summaries };
+    return { labels, mrs, statuses, summaries, types };
   }
 
   async function fetchAll(id) {
@@ -120,6 +124,7 @@
         mrsByKey = result.mrs;
         statusByKey = result.statuses;
         summaryByKey = result.summaries;
+        typeByKey = result.types;
         mrNote = result.note;
         error = '';
         log('метки задач релиза загружены:', result.labels.size);
@@ -196,8 +201,16 @@
     return parseRequired(settings && settings.excludedLabels);
   }
 
+  function exemptTypes() {
+    return parseTypes(settings && settings.exemptTypes);
+  }
+
+  function isExempt(key) {
+    return isExemptType(typeByKey.get(key), exemptTypes());
+  }
+
   function matches(key, required, excluded) {
-    return filter.matches(labelsByKey.get(key), required, excluded);
+    return filter.matches(labelsByKey.get(key), required, excluded, isExempt(key));
   }
 
   // ---------- поиск Jira ----------
@@ -215,13 +228,27 @@
     return '(' + Array.from(variants).map(jqlString).join(', ') + ')';
   }
 
+  function exemptTypesJql() {
+    const types = exemptTypes();
+    const variants = new Set();
+    typeByKey.forEach((type) => {
+      if (isExemptType(type, types)) variants.add(type);
+    });
+    return variants.size ? '(' + Array.from(variants).map(jqlString).join(', ') + ')' : '';
+  }
+
   // labels != x и labels not in (…) в JQL не находят задачи без меток — добавляем их явно
   function chipJql(chip, required, excluded, negate) {
     if (chip === NO_LABELS) return negate ? 'labels is not EMPTY' : 'labels is EMPTY';
     if (chip === NO_REQUIRED) {
       const lists = [required, excluded].filter((list) => list.length).map(labelsJql);
-      if (negate) return '(' + lists.map((list) => 'labels in ' + list).join(' OR ') + ')';
-      return '(labels is EMPTY OR (' + lists.map((list) => 'labels not in ' + list).join(' AND ') + '))';
+      const types = exemptTypesJql();
+      if (negate) {
+        const any = lists.map((list) => 'labels in ' + list).concat(types ? ['issuetype in ' + types] : []);
+        return '(' + any.join(' OR ') + ')';
+      }
+      const missing = '(labels is EMPTY OR (' + lists.map((list) => 'labels not in ' + list).join(' AND ') + '))';
+      return types ? '(' + missing + ' AND issuetype not in ' + types + ')' : missing;
     }
     if (chip === NO_RELEASE) {
       const list = labelsJql(excluded);
@@ -367,7 +394,7 @@
 
   function renderRowRelease(row, key, required, excluded) {
     let badge = row.querySelector('.' + ROW_RELEASE_CLASS);
-    const state = releaseState(labelsByKey.get(key), required, excluded);
+    const state = releaseState(labelsByKey.get(key), required, excluded, isExempt(key));
     if (!state) {
       if (badge) badge.remove();
       return;
@@ -396,8 +423,8 @@
   function releaseCounts(required, excluded) {
     const counts = { exclude: 0, conflict: 0 };
     if (!excluded.length) return counts;
-    labelsByKey.forEach((labels) => {
-      const state = releaseState(labels, required, excluded);
+    labelsByKey.forEach((labels, key) => {
+      const state = releaseState(labels, required, excluded, isExempt(key));
       if (state) counts[state]++;
     });
     return counts;
@@ -569,6 +596,7 @@
       mrsByKey = new Map();
       statusByKey = new Map();
       summaryByKey = new Map();
+      typeByKey = new Map();
       mrNote = '';
       filter.reset();
       checked = new Set();
@@ -601,7 +629,7 @@
     const required = requiredLabels();
     const excluded = excludedLabels();
     const keys = Array.from(labelsByKey.keys());
-    const chips = filter.chipsFor(keys.map((key) => labelsByKey.get(key)), required, excluded);
+    const chips = filter.chipsFor(keys.map((key) => labelsByKey.get(key)), required, excluded, keys.map(isExempt));
     filter.retain(new Set(chips.map((chip) => chip.label)));
 
     const shown = keys.filter((key) => matches(key, required, excluded)).length;

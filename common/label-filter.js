@@ -23,6 +23,14 @@
     return (value || '').split(/[\s,]+/).map(normalize).filter(Boolean);
   }
 
+  function parseTypes(value) {
+    return (value || '').split(',').map(normalize).filter(Boolean);
+  }
+
+  function isExemptType(type, types) {
+    return !!type && types.includes(normalize(type));
+  }
+
   function isRequired(label, required) {
     return required.includes(normalize(label));
   }
@@ -31,15 +39,15 @@
     return labels.some((label) => isRequired(label, required));
   }
 
-  function releaseState(labels, required, excluded = []) {
+  function releaseState(labels, required, excluded = [], exempt = false) {
     if (!labels || !hasRequired(labels, excluded)) return '';
-    return hasRequired(labels, required) ? 'conflict' : 'exclude';
+    return !exempt && hasRequired(labels, required) ? 'conflict' : 'exclude';
   }
 
   // Подходит ли задача под чип: обычная метка или служебные «без меток» / «без обязательных меток»
-  function hasChip(labels, chip, required, excluded = []) {
+  function hasChip(labels, chip, required, excluded = [], exempt = false) {
     if (chip === NO_LABELS) return !labels.length;
-    if (chip === NO_REQUIRED) return !hasRequired(labels, required) && !hasRequired(labels, excluded);
+    if (chip === NO_REQUIRED) return !exempt && !hasRequired(labels, required) && !hasRequired(labels, excluded);
     if (chip === NO_RELEASE) return hasRequired(labels, excluded);
     return labels.includes(chip);
   }
@@ -72,9 +80,9 @@
 
     // Исключённые чипы скрывают задачу всегда; из включённых нужна хотя бы одна («ИЛИ») или все («И»).
     // Метки ещё не загружены или Jira задачу не вернула (labels — null) — задачу не скрываем
-    function matches(labels, required, excluded = []) {
+    function matches(labels, required, excluded = [], exempt = false) {
       if (!selected.size || !labels) return true;
-      const test = (chip) => hasChip(labels, chip, required, excluded);
+      const test = (chip) => hasChip(labels, chip, required, excluded, exempt);
       if (chipsBy('exclude').some(test)) return false;
       const included = chipsBy('include');
       if (!included.length) return true;
@@ -108,15 +116,15 @@
 
     // Чипы: сначала «без обязательных меток», затем метки задач с числом задач (обязательные — первыми,
     // внутри групп частые — первыми) и «без меток». Служебные чипы показываем и с нулём — ноль тоже ответ
-    function chipsFor(labelLists, required, excluded = []) {
+    function chipsFor(labelLists, required, excluded = [], exempt = []) {
       const counts = new Map();
       let noLabels = 0;
       let noRequired = 0;
       let noRelease = 0;
-      labelLists.forEach((labels) => {
+      labelLists.forEach((labels, index) => {
         labels.forEach((label) => counts.set(label, (counts.get(label) || 0) + 1));
         if (!labels.length) noLabels++;
-        if (hasChip(labels, NO_REQUIRED, required, excluded)) noRequired++;
+        if (hasChip(labels, NO_REQUIRED, required, excluded, !!exempt[index])) noRequired++;
         if (hasChip(labels, NO_RELEASE, required, excluded)) noRelease++;
       });
       const chips = Array.from(counts)
@@ -262,6 +270,8 @@
     NO_REQUIRED,
     NO_RELEASE,
     parseRequired,
+    parseTypes,
+    isExemptType,
     isRequired,
     hasRequired,
     releaseState,

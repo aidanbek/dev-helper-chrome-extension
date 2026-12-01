@@ -35,6 +35,7 @@
       hosts: [],
       requiredLabels: '',
       excludedLabels: '',
+      exemptTypes: '',
       rowLabels: true,
       rowMrLinks: true,
       rowChecklist: true,

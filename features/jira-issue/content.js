@@ -19,8 +19,8 @@
   const CONFLICT_TEXT = '⚠ Проверьте метки: есть и обязательная метка, и метка не для релиза';
   // Обязательные метки — общие с фичей «Релизы Jira», задаются в её настройках
   const RELEASE_ID = 'jiraRelease';
-  const RELEASE_DEFAULTS = { requiredLabels: '', excludedLabels: '' };
-  const { isRequired, hasRequired, parseRequired } = DevHelper.labelFilter;
+  const RELEASE_DEFAULTS = { requiredLabels: '', excludedLabels: '', exemptTypes: '' };
+  const { isRequired, hasRequired, parseRequired, parseTypes, isExemptType } = DevHelper.labelFilter;
   const EMPTY_VALUES = ['none', 'нет', 'отсутствует'];
   const VERSION_LINK = 'a[href*="/versions/"], a[href*="fixVersion"]';
 
@@ -47,8 +47,8 @@
   const FIELD_HEADING = '[data-component-selector="jira-issue-field-heading-field-heading-title"]';
   // Ключ задачи: последняя крошка над названием; фолбэк — адрес /browse/KEY или ?selectedIssue=KEY
   const CURRENT_ISSUE = '[data-testid="issue.views.issue-base.foundation.breadcrumbs.current-issue.item"]';
-  const KEY_RE = /\/browse\/([A-Z][A-Z0-9_]*)-\d+(?:[/?#]|$)/i;
-  const SELECTED_RE = /^([A-Z][A-Z0-9_]*)-\d+$/i;
+  const KEY_RE = /\/browse\/([A-Z][A-Z0-9_]*-\d+)(?:[/?#]|$)/i;
+  const SELECTED_RE = /^([A-Z][A-Z0-9_]*-\d+)$/i;
 
   const normalize = DevHelper.normalize;
 
@@ -78,9 +78,9 @@
     return null;
   }
 
-  // Проект задачи (ключ до дефиса, в верхнем регистре) или null, если ключ не нашли.
+  // Ключ задачи в верхнем регистре или null, если не нашли.
   // Крошку ищем, как и поле, в той же задаче: страница под модальным окном — другая задача
-  function projectOf(anchor) {
+  function issueKeyOf(anchor) {
     for (let el = anchor.parentElement; el; el = el.parentElement) {
       if (el.querySelectorAll(STATUS_ANCHOR).length > 1) break;
       const link = el.querySelector(CURRENT_ISSUE + ' a[href], a' + CURRENT_ISSUE + '[href]');
@@ -90,6 +90,40 @@
     const selected = new URLSearchParams(location.search).get('selectedIssue') || '';
     const m = selected.match(SELECTED_RE) || location.pathname.match(KEY_RE);
     return m ? m[1].toUpperCase() : null;
+  }
+
+  function projectOf(anchor) {
+    const key = issueKeyOf(anchor);
+    return key ? key.slice(0, key.lastIndexOf('-')) : null;
+  }
+
+  const typeByKey = new Map();
+  const typeRequests = new Set();
+
+  async function loadType(key) {
+    typeRequests.add(key);
+    try {
+      const issue = await DevHelper.jiraApi.getJson('/rest/api/3/issue/' + encodeURIComponent(key) + '?fields=issuetype');
+      const type = issue && issue.fields && issue.fields.issuetype;
+      typeByKey.set(key, (type && type.name) || null);
+    } catch (e) {
+      typeByKey.set(key, null);
+      log('не удалось загрузить тип задачи:', e && e.message);
+    }
+    typeRequests.delete(key);
+    sync();
+  }
+
+  function exemptState(anchor) {
+    const types = parseTypes(exemptValue);
+    if (!types.length) return false;
+    const key = issueKeyOf(anchor);
+    if (!key) return false;
+    if (!typeByKey.has(key)) {
+      if (!typeRequests.has(key)) loadType(key);
+      return 'loading';
+    }
+    return isExemptType(typeByKey.get(key), types);
   }
 
   // Ссылки на MR из поля: и из <a href>, и из текста (поле может быть текстовым).
@@ -156,13 +190,15 @@
   }
 
   function activeRequired(anchor) {
-    return warningApplies(anchor) ? parseRequired(requiredValue) : [];
+    return warningApplies(anchor) && !exemptState(anchor) ? parseRequired(requiredValue) : [];
   }
 
   // Поля нет на странице (свёрнуто в «More fields») — метки неизвестны, зря не предупреждаем
   function warningOf(anchor) {
     if (!warningApplies(anchor)) return null;
-    const required = parseRequired(requiredValue);
+    const exempt = exemptState(anchor);
+    if (exempt === 'loading') return null;
+    const required = exempt ? [] : parseRequired(requiredValue);
     const excluded = parseRequired(excludedValue);
     if (!required.length && !excluded.length) return null;
     const labels = labelsOf(anchor, (settings || feature.defaults).labelsField || feature.defaults.labelsField);
@@ -335,6 +371,7 @@
   let settings = null;
   let requiredValue = '';
   let excludedValue = '';
+  let exemptValue = '';
   let scheduled = false;
 
   function active() {
@@ -359,14 +396,16 @@
   DevHelper.storage.getFeature(RELEASE_ID, RELEASE_DEFAULTS).then((values) => {
     requiredValue = values.requiredLabels;
     excludedValue = values.excludedLabels;
+    exemptValue = values.exemptTypes;
     sync();
   });
 
   try {
     DevHelper.storage.onFeatureChanged(RELEASE_ID, (changes) => {
-      if (!('requiredLabels' in changes) && !('excludedLabels' in changes)) return;
+      if (!['requiredLabels', 'excludedLabels', 'exemptTypes'].some((name) => name in changes)) return;
       if ('requiredLabels' in changes) requiredValue = changes.requiredLabels;
       if ('excludedLabels' in changes) excludedValue = changes.excludedLabels;
+      if ('exemptTypes' in changes) exemptValue = changes.exemptTypes;
       sync();
     });
     DevHelper.storage.onFeatureChanged(feature.id, (changes) => {

@@ -68,7 +68,13 @@ async function fakeJira(context, issues = ISSUES) {
           isLast: true,
           issues: issues.map((issue) => ({
             key: issue.key,
-            fields: { summary: issue.summary, labels: issue.labels, status: { name: issue.status }, [MR_FIELD]: null }
+            fields: {
+              summary: issue.summary,
+              labels: issue.labels,
+              issuetype: { name: issue.type || 'Task' },
+              status: { name: issue.status },
+              [MR_FIELD]: null
+            }
           }))
         }
       });

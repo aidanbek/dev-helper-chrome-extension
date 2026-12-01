@@ -32,10 +32,12 @@
 
   const tagInputs = new WeakMap();
   const TAG_SEPARATOR = /[\s,]+/;
+  const COMMA_SEPARATOR = /\s*,\s*/;
 
-  function parseTags(text) {
+  function parseTags(text, separator = TAG_SEPARATOR) {
     const tags = [];
-    for (const tag of text.split(TAG_SEPARATOR)) {
+    for (const raw of text.split(separator)) {
+      const tag = raw.trim();
       if (tag && !tags.some((t) => t.toLowerCase() === tag.toLowerCase())) tags.push(tag);
     }
     return tags;
@@ -43,6 +45,8 @@
 
   function initTags(root) {
     for (const field of root.querySelectorAll('input[data-tags]')) {
+      const separator = field.dataset.tags === 'comma' ? COMMA_SEPARATOR : TAG_SEPARATOR;
+      const separatorKeys = field.dataset.tags === 'comma' ? ['Enter', ','] : ['Enter', ',', ' '];
       const box = document.createElement('div');
       box.className = 'tags';
       const list = document.createElement('span');
@@ -59,7 +63,7 @@
       field.hidden = true;
       field.after(box);
 
-      const getTags = () => parseTags(field.value);
+      const getTags = () => parseTags(field.value, separator);
       const setTags = (tags) => {
         field.value = tags.join(', ');
         render();
@@ -91,7 +95,7 @@
 
       // Добавить введённое; уже добавленную метку подсвечиваем, а не дублируем
       function commit() {
-        const added = parseTags(editor.value);
+        const added = parseTags(editor.value, separator);
         editor.value = '';
         if (!added.length) return;
         const tags = getTags();
@@ -107,7 +111,7 @@
       }
 
       editor.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' || event.key === ',' || event.key === ' ') {
+        if (separatorKeys.includes(event.key)) {
           event.preventDefault();
           commit();
         } else if (event.key === 'Backspace' && !editor.value) {
@@ -116,8 +120,8 @@
       });
       // Вставка списка целиком: всё, что до последнего разделителя, — сразу в чипы
       editor.addEventListener('input', () => {
-        if (!TAG_SEPARATOR.test(editor.value)) return;
-        const rest = editor.value.split(TAG_SEPARATOR).pop();
+        if (!separator.test(editor.value)) return;
+        const rest = editor.value.split(separator).pop();
         editor.value = editor.value.slice(0, editor.value.length - rest.length);
         commit();
         editor.value = rest;

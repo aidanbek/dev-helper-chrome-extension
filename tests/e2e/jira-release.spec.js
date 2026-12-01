@@ -193,3 +193,43 @@ test.describe('метки не для релиза', () => {
     await expect(page.locator(BADGE)).toHaveCount(1);
   });
 });
+
+test.describe('типы задач без обязательных меток', () => {
+  const TYPED_ISSUES = [
+    { key: 'PRJ-1', summary: 'Checkout redesign', status: 'Done', labels: [], type: 'Epic' },
+    { key: 'PRJ-2', summary: 'Fix total rounding', status: 'Done', labels: [], type: 'Sub-task' },
+    { key: 'PRJ-3', summary: 'Update price import', status: 'Done', labels: [], type: 'Task' },
+    { key: 'PRJ-4', summary: 'Cart docs', status: 'Done', labels: ['back', 'docs'], type: 'Sub-task' }
+  ];
+  const SETTINGS = { requiredLabels: 'back, front', excludedLabels: 'docs', exemptTypes: 'epic, Sub-task' };
+  const NO_REQUIRED_CHIP = BAR + ' .dhl-chips [data-label=" no-required"]';
+  const BADGE = '.dhr-row-release';
+
+  test('эпики и подзадачи не попадают в «без обязательных меток»', async ({ context, page, ext }) => {
+    await openRelease(context, page, ext, SETTINGS, TYPED_ISSUES);
+
+    await expect(page.locator(NO_REQUIRED_CHIP)).toHaveText('без обязательных меток · 1');
+    await page.locator(NO_REQUIRED_CHIP).click();
+    await expect(row(page, 'PRJ-3')).toBeVisible();
+    await expect(row(page, 'PRJ-1')).toBeHidden();
+    await expect(row(page, 'PRJ-2')).toBeHidden();
+    await expect.poll(async () => decodeURIComponent(await page.locator(BAR + ' a.dhr-action').getAttribute('href')))
+      .toContain('issuetype not in ("Epic", "Sub-task")');
+  });
+
+  test('метка не для релиза у подзадачи — «не для релиза», а не «проверьте метки»', async ({ context, page, ext }) => {
+    await openRelease(context, page, ext, SETTINGS, TYPED_ISSUES);
+
+    await expect(row(page, 'PRJ-4').locator(BADGE)).toHaveText('не для релиза');
+    await expect(row(page, 'PRJ-4').locator('.dhl-label.dhl-required')).toHaveText('back');
+  });
+
+  test('без настройки типов — как раньше, включение без перезагрузки', async ({ context, page, ext }) => {
+    await openRelease(context, page, ext, { requiredLabels: 'back, front' }, TYPED_ISSUES);
+
+    await expect(page.locator(NO_REQUIRED_CHIP)).toHaveText('без обязательных меток · 3');
+
+    await ext.setStorage({ 'jiraRelease.exemptTypes': 'Epic' });
+    await expect(page.locator(NO_REQUIRED_CHIP)).toHaveText('без обязательных меток · 2');
+  });
+});
