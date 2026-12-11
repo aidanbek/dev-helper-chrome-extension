@@ -234,12 +234,21 @@ npm run lint:fix                  # исправить то, что исправ
 Правила — в `eslint.config.js`: код расширения проверяется как обычные скрипты браузера и service worker
 с глобальными `chrome` и `DevHelper`, тесты — как Node и правила `eslint-plugin-playwright`.
 
+Модульные тесты чистой логики (правила, переходы, импорт настроек, разбор списков) — `node:test`
+без зависимостей: файлы расширения выполняются в `node:vm` с заглушкой `chrome.storage` в памяти
+(`tests/unit/support/load.js`).
+
+```bash
+npm run test:unit
+```
+
 E2E на Playwright: настоящий Chromium с распакованным расширением, на каждый тест — свежий профиль.
 GitLab и остальные сайты не нужны: страницы на `*.example.com` подменяются фикстурами (`tests/e2e/support/`).
 
 ```bash
 npx playwright install chromium   # один раз
-npm test                          # headless
+npm test                          # модульные, затем E2E headless
+npm run test:e2e                  # только E2E
 npm run test:headed               # с окном браузера
 npm run test:report               # отчёт с трейсами упавших тестов
 ```

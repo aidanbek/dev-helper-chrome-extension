@@ -7,7 +7,9 @@
     "build": "bash scripts/build.sh",
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "eslint . --fix",
-    "test": "playwright test",
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "node --test tests/unit",
+    "test:e2e": "playwright test",
     "test:headed": "playwright test --headed",
     "test:report": "playwright show-report"
   },
