@@ -26,6 +26,7 @@
       paths: ['/browse/*', '/jira/*', '/issues*'],
       js: [
         'common/core.js',
+        'common/text.js',
         'common/storage.js',
         'common/jira-api.js',
         'common/mr-links.js',

@@ -2,6 +2,7 @@
 
 importScripts(
   'common/core.js',
+  'common/text.js',
   'common/storage.js',
   'common/sites.js',
   'common/redirects.js',

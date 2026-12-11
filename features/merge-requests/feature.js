@@ -23,6 +23,7 @@
       paths: ['/*/-/merge_requests*', '/dashboard/merge_requests*'],
       js: [
         'common/core.js',
+        'common/text.js',
         'common/storage.js',
         'common/clipboard.js',
         'common/telegram.js',
@@ -68,7 +69,7 @@
     },
     // «main, release/*» -> ['main', 'release/*'] без пустых
     branchPatternList(value) {
-      return String(value || '').split(/[\s,;]+/).map((p) => p.trim()).filter(Boolean);
+      return DevHelper.splitList(value, { separator: /[\s,;]+/ });
     },
     // Префиксы комментариев из настройки: [{ name, color }] без пустых, повторов и двоеточий.
     // Строка 'blocking, nit' — формат ранних сборок, цвета у неё нет

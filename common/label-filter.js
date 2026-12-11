@@ -20,11 +20,11 @@
 
   // Обязательные метки из настройки: через запятую или пробел, без учёта регистра
   function parseRequired(value) {
-    return (value || '').split(/[\s,]+/).map(normalize).filter(Boolean);
+    return DevHelper.splitList(value, { map: normalize });
   }
 
   function parseTypes(value) {
-    return (value || '').split(',').map(normalize).filter(Boolean);
+    return DevHelper.splitList(value, { separator: ',', map: normalize });
   }
 
   function isExemptType(type, types) {

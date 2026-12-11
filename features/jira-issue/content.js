@@ -164,11 +164,6 @@
     return valuesIn(field).some((value) => !EMPTY_VALUES.includes(value));
   }
 
-  // Метки Jira без пробелов — разделяем и запятыми, и пробелами
-  function parseLabels(value) {
-    return (value || '').split(/[\s,]+/).map(normalize).filter(Boolean);
-  }
-
   const CHAT_RE = /^[a-z][a-z0-9_]{3,}$/i;
   const MR_PLACEHOLDERS = ['{projects}', '{paths}', '{mrs}'];
 
@@ -203,7 +198,7 @@
     if (current.stageButton && statusOf(anchor) === normalize(current.stageStatus || feature.defaults.stageStatus)) {
       kinds.push('stage');
     }
-    const wanted = current.pipelineButton ? parseLabels(current.pipelineLabels) : [];
+    const wanted = current.pipelineButton ? parseRequired(current.pipelineLabels) : [];
     if (wanted.length) {
       const labels = labelsOf(anchor, current.labelsField || feature.defaults.labelsField);
       if (labels && labels.some((label) => wanted.includes(label))) kinds.push('pipeline');
@@ -216,7 +211,7 @@
   function warningApplies(anchor) {
     const current = settings || feature.defaults;
     if (!current.labelsWarning) return false;
-    const projects = parseLabels(current.labelsProjects).map((key) => key.toUpperCase());
+    const projects = parseRequired(current.labelsProjects).map((key) => key.toUpperCase());
     return !projects.length || projects.includes(projectOf(anchor));
   }
 

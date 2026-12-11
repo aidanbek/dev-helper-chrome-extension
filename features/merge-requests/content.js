@@ -123,10 +123,10 @@
 
   // "@jdoe, other" -> ['jdoe', 'other']
   function parseUsernames(value) {
-    return (value || '')
-      .split(/[\s,;]+/)
-      .map((name) => name.replace(/^@/, '').trim().toLowerCase())
-      .filter(Boolean);
+    return DevHelper.splitList(value, {
+      separator: /[\s,;]+/,
+      map: (name) => name.replace(/^@/, '').toLowerCase()
+    });
   }
 
   // Username не указан — кнопки на всех MR. Автора не удалось определить — тоже показываем:
@@ -1031,7 +1031,7 @@
   }
 
   function parseList(value) {
-    return String(value || '').split(/[\n,]+/).map((p) => p.trim()).filter(Boolean);
+    return DevHelper.splitList(value, { separator: /[\n,]+/ });
   }
 
   // Шаблон пути: «*» — любые символы, кроме «/», «**» — любые, «?» — один символ.
@@ -1100,7 +1100,7 @@
 
   // «100, 400, 1000» -> [100, 400, 1000]: три растущих положительных порога, иначе — по умолчанию
   function sizeThresholds(value) {
-    const list = String(value || '').split(/[\s,;]+/).filter(Boolean).map(Number);
+    const list = DevHelper.splitList(value, { separator: /[\s,;]+/ }).map(Number);
     const valid = list.length === 3 && list.every((n, i) => Number.isInteger(n) && n > 0 && (i === 0 || n > list[i - 1]));
     return valid ? list : sizeThresholds(feature.defaults.sizeThresholds);
   }
