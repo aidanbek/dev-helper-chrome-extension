@@ -1,0 +1,44 @@
+# Устройство расширения
+
+Сборщика нет: каждый файл — обычный скрипт (IIFE), общий код и фичи общаются через глобальный `DevHelper`.
+Порядок подключения задают списки файлов: `importScripts` в `background.js`, `<script>` в `options/options.html`
+и `popup/popup.html`, `content.js` в описании фичи.
+
+## Реестр фич
+
+`common/core.js` — `DevHelper.registerFeature(definition)`. Фича описывается частями, повторная регистрация
+дополняет описание:
+
+- `features/<slug>/feature.js` — метаданные, `defaults`, `content`; подключается во всех контекстах;
+- `features/<slug>/options.js` — секция страницы настроек (`options: { init, load, collect }`);
+- `features/<slug>/options.html` — разметка секции, поля с `data-field` загружаются и собираются автоматически.
+
+Настройки хранятся в `chrome.storage.sync` отдельными ключами `<id фичи>.<настройка>` (`common/storage.js`).
+
+## Content scripts
+
+Background регистрирует content script фичи только на хостах из её настройки `hosts`, к которым выдан доступ.
+Файлы скрипта — `DevHelper.sites.scriptsFor(feature)`: сначала базовые `common/core.js`, `common/text.js`,
+`common/storage.js`, `common/content.js`, затем `content.js` из описания фичи. Базовые файлы в описании
+не перечисляются.
+
+Жизненный цикл скрипта — `DevHelper.mountFeature` (`common/content.js`):
+
+```js
+const { sync } = DevHelper.mountFeature({
+  feature,
+  use: { jiraRelease: { requiredLabels: '' } },
+  onSettings(settings, changes, initial) {},
+  onUse(featureId, values, changes) {},
+  render() {}
+});
+```
+
+- загружает настройки фичи и вызывает `onSettings` с полными настройками; при изменении — с полными
+  настройками и только изменёнными значениями (`initial = false`);
+- `use` — настройки других фич с умолчаниями: загружаются и отслеживаются только перечисленные;
+- `render` вызывается не чаще раза за кадр (`requestAnimationFrame`) после загрузки, изменения настроек,
+  вызова `sync` и любой мутации DOM (`MutationObserver` на `document.documentElement`, `observe: false` — без него);
+- `render` должен писать в DOM только при изменении, иначе мутация снова вызовет `render`.
+
+До загрузки настроек `render` ничего не вставляет: у выключенной фичи не мелькают кнопки.

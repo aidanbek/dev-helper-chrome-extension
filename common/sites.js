@@ -31,9 +31,16 @@
     return hosts.flatMap((host) => paths.map((path) => '*://' + host + path));
   }
 
+  const CONTENT_BASE = ['common/core.js', 'common/text.js', 'common/storage.js', 'common/content.js'];
+
+  function scriptsFor(feature) {
+    const own = (feature.content && feature.content.js) || [];
+    return [...CONTENT_BASE, ...own.filter((file) => !CONTENT_BASE.includes(file))];
+  }
+
   function hasAccess(host) {
     return chrome.permissions.contains({ origins: [originPattern(host)] });
   }
 
-  DevHelper.sites = { normalizeHost, originPattern, matchesFor, hasAccess };
+  DevHelper.sites = { normalizeHost, originPattern, matchesFor, scriptsFor, hasAccess };
 })();

@@ -22,9 +22,6 @@
       sitesPlaceholder: 'gitlab.com',
       paths: ['/*/-/merge_requests*', '/dashboard/merge_requests*'],
       js: [
-        'common/core.js',
-        'common/text.js',
-        'common/storage.js',
         'common/clipboard.js',
         'common/telegram.js',
         'common/rules.js',

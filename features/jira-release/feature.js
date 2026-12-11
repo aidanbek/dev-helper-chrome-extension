@@ -19,9 +19,6 @@
       sitesPlaceholder: 'example.atlassian.net',
       paths: ['/browse/*', '/jira/*', '/issues*', '/projects/*'],
       js: [
-        'common/core.js',
-        'common/text.js',
-        'common/storage.js',
         'common/jira-api.js',
         'common/mr-links.js',
         'common/clipboard.js',

@@ -681,17 +681,20 @@
   // ---------- жизненный цикл ----------
 
   let settings = null;
-  let scheduled = false;
 
   function active() {
     return !!settings && settings.enabled;
   }
 
-  function sync() {
-    if (scheduled) return;
-    scheduled = true;
-    requestAnimationFrame(() => {
-      scheduled = false;
+  // Jira — SPA: на страницу релиза переходят без перезагрузки, список догружается и перерисовывается
+  const { sync } = DevHelper.mountFeature({
+    feature,
+    onSettings(values, changes, initial) {
+      settings = values;
+      // Поле MR приходит в том же запросе, что и метки: включили ссылки или сменили поле — загружаем заново
+      if (!initial && version && ('rowMrLinks' in changes || 'mrField' in changes)) load(version);
+    },
+    render() {
       if (!active()) {
         unmount();
         version = null;
@@ -703,24 +706,6 @@
       if (!unknown.length) return;
       unknown.forEach((key) => checked.add(key));
       load(version);
-    });
-  }
-
-  DevHelper.storage.getFeature(feature.id, feature.defaults).then((values) => {
-    settings = values;
-    sync();
+    }
   });
-
-  try {
-    DevHelper.storage.onFeatureChanged(feature.id, (changes) => {
-      settings = { ...(settings || feature.defaults), ...changes };
-      // Поле MR приходит в том же запросе, что и метки: включили ссылки или сменили поле — загружаем заново
-      if (version && ('rowMrLinks' in changes || 'mrField' in changes)) load(version);
-      sync();
-    });
-  } catch (e) { /* storage недоступен — работаем на загруженных настройках */ }
-
-  // Jira — SPA: на страницу релиза переходят без перезагрузки, список догружается и перерисовывается
-  const observer = new MutationObserver(sync);
-  observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 })();

@@ -88,7 +88,7 @@ function createChrome({ grantedHosts = [], version = '0.0.0-test' } = {}) {
   };
 }
 
-function load(files, { url = 'https://example.com/', chrome = createChrome() } = {}) {
+function load(files, { url = 'https://example.com/', chrome = createChrome(), globals = {} } = {}) {
   const context = vm.createContext({
     console,
     URL,
@@ -97,7 +97,8 @@ function load(files, { url = 'https://example.com/', chrome = createChrome() } =
     setTimeout,
     clearTimeout,
     location: new URL(url),
-    chrome
+    chrome,
+    ...globals
   });
   context.globalThis = context;
   const base = ['common/core.js', 'common/text.js'];

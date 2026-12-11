@@ -41,7 +41,7 @@ async function syncContentScripts() {
     scripts.push({
       id: SCRIPT_PREFIX + feature.id,
       matches,
-      js: feature.content.js,
+      js: DevHelper.sites.scriptsFor(feature),
       css: feature.content.css || [],
       runAt: 'document_idle'
     });

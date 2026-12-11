@@ -282,50 +282,28 @@
   let settings = null;
   let requiredValue = '';
   let exemptValue = '';
-  let scheduled = false;
 
   function active() {
     return !!settings && settings.enabled && (settings.rowLabels || settings.labelsFilter);
   }
 
-  function sync() {
-    if (scheduled) return;
-    scheduled = true;
-    requestAnimationFrame(() => {
-      scheduled = false;
+  // Jira — SPA: таблица догружается, сворачивается и перерисовывается без перезагрузки страницы
+  const { sync } = DevHelper.mountFeature({
+    feature,
+    use: { [RELEASE_ID]: RELEASE_DEFAULTS },
+    onSettings(values) {
+      settings = values;
+    },
+    onUse(id, values) {
+      requiredValue = values.requiredLabels;
+      exemptValue = values.exemptTypes;
+    },
+    render() {
       if (active()) mount();
       else unmount();
-    });
-  }
-
-  DevHelper.storage.getFeature(feature.id, feature.defaults).then((values) => {
-    settings = values;
-    sync();
+    }
   });
-
-  DevHelper.storage.getFeature(RELEASE_ID, RELEASE_DEFAULTS).then((values) => {
-    requiredValue = values.requiredLabels;
-    exemptValue = values.exemptTypes;
-    sync();
-  });
-
-  try {
-    DevHelper.storage.onFeatureChanged(RELEASE_ID, (changes) => {
-      if (!('requiredLabels' in changes) && !('exemptTypes' in changes)) return;
-      if ('requiredLabels' in changes) requiredValue = changes.requiredLabels;
-      if ('exemptTypes' in changes) exemptValue = changes.exemptTypes;
-      sync();
-    });
-    DevHelper.storage.onFeatureChanged(feature.id, (changes) => {
-      settings = { ...(settings || feature.defaults), ...changes };
-      sync();
-    });
-  } catch (e) { /* storage недоступен — работаем на загруженных настройках */ }
 
   // Масштаб и ширина окна меняют отступ ячейки — выравниваем метки заново
   window.addEventListener('resize', sync);
-
-  // Jira — SPA: таблица догружается, сворачивается и перерисовывается без перезагрузки страницы
-  const observer = new MutationObserver(sync);
-  observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 })();

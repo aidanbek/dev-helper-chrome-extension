@@ -1904,7 +1904,6 @@
   let mergeConfirmEnabled = feature.defaults.mergeConfirm;
   let sizeBlockEnabled = feature.defaults.sizeBlock;
   let myUsernames = [];
-  let scheduled = false;
 
   function showOnThisMr() {
     return enabled && isMrPage() && isOwnMr(getAuthorUsername());
@@ -1948,35 +1947,37 @@
     }
   }
 
-  function sync() {
-    if (scheduled) return;
-    scheduled = true;
-    requestAnimationFrame(() => {
-      scheduled = false;
-      // Предупреждение о конфликтах — на любом MR, даже если обе кнопки скрыты
-      if (enabled && isMrPage()) {
-        takeStageRequest();
-        takePipelineRequest();
-        mount();
-        mountSize();
-        renderProtectedBadges();
-        renderProtectedMerge();
-      }
-      else {
-        unmount();
-        unmountProtectedBadges();
-        closeMergeConfirm();
-      }
-      if (prefixesOnThisMr()) mountPrefixes();
-      else unmountPrefixes();
-      if (enabled && listButtonsEnabled) mountListButtons();
-      else unmountListButtons();
-    });
+  function render() {
+    // Предупреждение о конфликтах — на любом MR, даже если обе кнопки скрыты
+    if (enabled && isMrPage()) {
+      takeStageRequest();
+      takePipelineRequest();
+      mount();
+      mountSize();
+      renderProtectedBadges();
+      renderProtectedMerge();
+    }
+    else {
+      unmount();
+      unmountProtectedBadges();
+      closeMergeConfirm();
+    }
+    if (prefixesOnThisMr()) mountPrefixes();
+    else unmountPrefixes();
+    if (enabled && listButtonsEnabled) mountListButtons();
+    else unmountListButtons();
   }
 
-  getSettings().then((values) => {
-    applySettings(values);
-    sync();
+  // GitLab перерисовывает шапку и список — держим кнопки на месте.
+  // characterData — Vue меняет название MR («Draft: …» после «Mark as ready») правкой текстового узла
+  const { sync } = DevHelper.mountFeature({
+    feature,
+    onSettings(values, changes, initial) {
+      applySettings(changes);
+      // Telegram, топики, Jira, stage — меняют название и ссылки уже вставленных кнопок
+      if (!initial) renderAllButtons();
+    },
+    render
   });
 
   // ---------- горячая клавиша Alt+Shift+C ----------
@@ -2007,20 +2008,6 @@
       if (message && message.type === 'command' && message.command === 'copy-mr') copyCurrentMr();
     });
   } catch (e) { /* messaging недоступен — остаётся локальный keydown */ }
-
-  try {
-    DevHelper.storage.onFeatureChanged(feature.id, (changes) => {
-      applySettings(changes);
-      // Telegram, топики, Jira, stage — меняют название и ссылки уже вставленных кнопок
-      renderAllButtons();
-      sync();
-    });
-  } catch (e) { /* storage недоступен — работаем на дефолтах */ }
-
-  // GitLab перерисовывает шапку и список — держим кнопки на месте.
-  // characterData — Vue меняет название MR («Draft: …» после «Mark as ready») правкой текстового узла
-  const observer = new MutationObserver(sync);
-  observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
   for (const method of ['pushState', 'replaceState']) {
     const original = history[method];

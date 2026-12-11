@@ -468,53 +468,30 @@
   let requiredValue = '';
   let excludedValue = '';
   let exemptValue = '';
-  let scheduled = false;
 
   function active() {
     return !!settings && settings.enabled
       && (settings.tgButton || settings.stageButton || settings.pipelineButton || settings.labelsWarning);
   }
 
-  function sync() {
-    if (scheduled) return;
-    scheduled = true;
-    requestAnimationFrame(() => {
-      scheduled = false;
-      if (active()) mount();
-      else unmount();
-    });
-  }
-
-  DevHelper.storage.getFeature(feature.id, feature.defaults).then((values) => {
-    settings = values;
-    sync();
-  });
-
-  DevHelper.storage.getFeature(RELEASE_ID, RELEASE_DEFAULTS).then((values) => {
-    requiredValue = values.requiredLabels;
-    excludedValue = values.excludedLabels;
-    exemptValue = values.exemptTypes;
-    sync();
-  });
-
-  try {
-    DevHelper.storage.onFeatureChanged(RELEASE_ID, (changes) => {
-      if (!['requiredLabels', 'excludedLabels', 'exemptTypes'].some((name) => name in changes)) return;
-      if ('requiredLabels' in changes) requiredValue = changes.requiredLabels;
-      if ('excludedLabels' in changes) excludedValue = changes.excludedLabels;
-      if ('exemptTypes' in changes) exemptValue = changes.exemptTypes;
-      sync();
-    });
-    DevHelper.storage.onFeatureChanged(feature.id, (changes) => {
-      settings = { ...(settings || feature.defaults), ...changes };
-      sync();
-    });
-  } catch (e) { /* storage недоступен — работаем на загруженных настройках */ }
-
   // Jira — SPA: задачи открываются модальным окном и перерисовываются без перезагрузки страницы.
   // characterData — смена статуса правит текст кнопки статуса
-  const observer = new MutationObserver(sync);
-  observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  const { sync } = DevHelper.mountFeature({
+    feature,
+    use: { [RELEASE_ID]: RELEASE_DEFAULTS },
+    onSettings(values) {
+      settings = values;
+    },
+    onUse(id, values) {
+      requiredValue = values.requiredLabels;
+      excludedValue = values.excludedLabels;
+      exemptValue = values.exemptTypes;
+    },
+    render() {
+      if (active()) mount();
+      else unmount();
+    }
+  });
 
   log('Задачи Jira: загружен на', location.pathname);
 })();

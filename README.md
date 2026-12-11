@@ -225,6 +225,8 @@ Background регистрирует content script фичи (`chrome.scripting.r
 
 ## Линтер и тесты
 
+Устройство кода — [docs/architecture.md](docs/architecture.md).
+
 ```bash
 npm ci
 npm run lint                      # ESLint, предупреждения тоже считаются ошибкой
