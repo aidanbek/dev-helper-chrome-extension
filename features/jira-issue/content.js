@@ -1,5 +1,5 @@
 // Фича «Задачи Jira»: под рядом кнопок со статусом задачи — предупреждение о метках и блок кнопок
-// «Залить на stage» и «Pipeline ветки».
+// Telegram, «Залить на stage» и «Pipeline ветки».
 (() => {
   'use strict';
 
@@ -24,8 +24,12 @@
   const EMPTY_VALUES = ['none', 'нет', 'отсутствует'];
   const VERSION_LINK = 'a[href*="/versions/"], a[href*="fixVersion"]';
 
-  // Кнопки блока в порядке показа. Обе открывают MR из поля задачи с меткой, дальше — фича «Merge requests»
+  // Кнопки блока в порядке показа. telegram открывает чат Telegram с текстом по шаблону из настроек;
+  // stage и pipeline открывают MR из поля задачи с меткой, дальше — фича «Merge requests»
   const BUTTONS = [
+    {
+      kind: 'telegram'
+    },
     {
       kind: 'stage',
       label: 'Залить на stage',
@@ -165,10 +169,37 @@
     return (value || '').split(/[\s,]+/).map(normalize).filter(Boolean);
   }
 
-  // Какие кнопки нужны в задаче: stage — по статусу, pipeline — по меткам
+  const CHAT_RE = /^[a-z][a-z0-9_]{3,}$/i;
+  const MR_PLACEHOLDERS = ['{projects}', '{paths}', '{mrs}'];
+
+  function telegramChat() {
+    const value = ((settings || feature.defaults).tgChat || '').trim()
+      .replace(/^(?:https?:\/\/)?(?:www\.)?(?:t|telegram)\.me\//i, '')
+      .replace(/^@/, '')
+      .replace(/[/?#].*$/, '');
+    return CHAT_RE.test(value) ? value : '';
+  }
+
+  function telegramTemplate() {
+    return ((settings || feature.defaults).tgTemplate || '').trim();
+  }
+
+  function telegramLabel() {
+    return ((settings || feature.defaults).tgLabel || '').trim() || feature.defaults.tgLabel;
+  }
+
+  function telegramWanted(anchor) {
+    const current = settings || feature.defaults;
+    if (!current.tgButton || !telegramChat() || !telegramTemplate()) return false;
+    const status = normalize(current.tgStatus || '');
+    return !status || statusOf(anchor) === status;
+  }
+
+  // Какие кнопки нужны в задаче: telegram и stage — по статусу, pipeline — по меткам
   function kindsFor(anchor) {
     const current = settings || feature.defaults;
     const kinds = [];
+    if (telegramWanted(anchor)) kinds.push('telegram');
     if (current.stageButton && statusOf(anchor) === normalize(current.stageStatus || feature.defaults.stageStatus)) {
       kinds.push('stage');
     }
@@ -227,19 +258,55 @@
     });
   }
 
+  function unique(values) {
+    return Array.from(new Set(values.filter(Boolean)));
+  }
+
   // url — MR, который можно открывать; note — строка рядом с кнопками: какой MR или что мешает
-  function describe(anchor) {
+  function describe(anchor, kinds) {
     const current = settings || feature.defaults;
     const fieldName = current.mrField || feature.defaults.mrField;
     const field = findField(anchor, normalize(fieldName));
-    if (!field) return { note: 'В задаче нет поля «' + fieldName + '»' };
+    const key = issueKeyOf(anchor);
+    if (!field) return { note: 'В задаче нет поля «' + fieldName + '»', key, urls: [] };
 
     const urls = mrUrlsIn(field);
-    if (!urls.length) return { note: 'В поле «' + fieldName + '» нет ссылки на MR' };
+    if (!urls.length) return { note: 'В поле «' + fieldName + '» нет ссылки на MR', key, urls };
     if (urls.length > 1) {
-      return { note: 'В поле «' + fieldName + '» несколько MR (' + urls.length + ') — оставьте одну ссылку', error: true };
+      if (kinds.every((kind) => kind === 'telegram')) {
+        return { note: 'MR ' + urls.map(DevHelper.mrLinks.ref).join(', '), key, urls };
+      }
+      return {
+        note: 'В поле «' + fieldName + '» несколько MR (' + urls.length + ') — оставьте одну ссылку',
+        error: true,
+        key,
+        urls
+      };
     }
-    return { url: urls[0], note: 'MR ' + DevHelper.mrLinks.ref(urls[0]) };
+    return { url: urls[0], note: 'MR ' + DevHelper.mrLinks.ref(urls[0]), key, urls };
+  }
+
+  function telegramText(template, info) {
+    const paths = unique(info.urls.map(DevHelper.mrLinks.project));
+    const values = {
+      '{projects}': unique(paths.map((path) => path.split('/').pop())).join(' '),
+      '{paths}': paths.join(' '),
+      '{key}': info.key || '',
+      '{mrs}': info.urls.join(' ')
+    };
+    return template.replace(/\{(?:projects|paths|key|mrs)\}/g, (placeholder) => values[placeholder]);
+  }
+
+  function telegramBlocker(template, info) {
+    if (MR_PLACEHOLDERS.some((placeholder) => template.includes(placeholder)) && !info.urls.length) return info.note;
+    if (template.includes('{key}') && !info.key) return 'Не нашёл ключ задачи';
+    return '';
+  }
+
+  function openApp(uri) {
+    const link = document.createElement('a');
+    link.href = uri;
+    link.click();
   }
 
   // Ряд кнопок со статусом (статус, Agents, …): ближайший предок — горизонтальный flex с несколькими детьми.
@@ -264,39 +331,73 @@
     btn.target = '_blank';
     btn.rel = 'noopener noreferrer';
     btn.setAttribute('role', 'button');
-    btn.textContent = spec.label;
+    btn.textContent = spec.label || '';
     btn.addEventListener('click', (event) => {
-      if (!btn.hasAttribute('href')) event.preventDefault();
+      if (!btn.hasAttribute('href')) {
+        event.preventDefault();
+        return;
+      }
+      if (spec.kind !== 'telegram' || !btn.dataset.app) return;
+      event.preventDefault();
+      openApp(btn.dataset.app);
     });
     return btn;
   }
 
+  function target(spec, info) {
+    if (spec.kind !== 'telegram') {
+      return info.url ? { url: info.url + spec.hash, hint: spec.hint } : { url: '', hint: info.note };
+    }
+    const template = telegramTemplate();
+    const blocker = telegramBlocker(template, info);
+    if (blocker) return { url: '', hint: blocker };
+    const chat = telegramChat();
+    const message = telegramText(template, info);
+    const text = encodeURIComponent(message);
+    return {
+      url: 'https://t.me/' + chat + '?text=' + text,
+      app: 'tg://resolve?domain=' + chat + '&text=' + text,
+      hint: 'Открыть чат с @' + chat + ' в Telegram с текстом «' + message + '» — останется отправить'
+    };
+  }
+
   function renderButton(btn, spec, info) {
-    const url = info.url ? info.url + spec.hash : '';
+    const { url, app, hint } = target(spec, info);
+    if (app) {
+      if (btn.dataset.app !== app) btn.dataset.app = app;
+    } else if ('app' in btn.dataset) {
+      delete btn.dataset.app;
+    }
     if (url) {
       if (btn.getAttribute('href') !== url) btn.setAttribute('href', url);
     } else if (btn.hasAttribute('href')) {
       btn.removeAttribute('href');
     }
+    const label = spec.kind === 'telegram' ? telegramLabel() : spec.label;
+    if (btn.textContent !== label) btn.textContent = label;
     btn.classList.toggle('dhj-disabled', !url);
     btn.setAttribute('aria-disabled', String(!url));
-    const hint = url ? spec.hint : info.note;
     if (btn.title !== hint) btn.title = hint;
+  }
+
+  function buttonOf(block, kind) {
+    return block.querySelector('.' + BTN_CLASS + '[data-kind="' + kind + '"]');
   }
 
   // Пишем только при изменении: иначе наш же MutationObserver зациклил бы sync.
   // Кнопки добавляем и убираем по месту: метки и статус меняются без перерисовки задачи
   function render(block, kinds, info) {
     const note = block.querySelector('.' + NOTE_CLASS);
-    BUTTONS.forEach((spec) => {
-      let btn = block.querySelector('.' + BTN_CLASS + '[data-kind="' + spec.kind + '"]');
+    BUTTONS.forEach((spec, index) => {
+      let btn = buttonOf(block, spec.kind);
       if (!kinds.includes(spec.kind)) {
         if (btn) btn.remove();
         return;
       }
       if (!btn) {
         btn = buildButton(spec);
-        note.before(btn);
+        const next = BUTTONS.slice(index + 1).map((later) => buttonOf(block, later.kind)).find(Boolean);
+        (next || note).before(btn);
       }
       renderButton(btn, spec, info);
     });
@@ -354,7 +455,7 @@
         log('блок кнопок задачи вставлен');
       }
       stale.delete(block);
-      render(block, kinds, describe(anchor));
+      render(block, kinds, describe(anchor, kinds));
     });
 
     stale.forEach((el) => el.remove());
@@ -375,7 +476,8 @@
   let scheduled = false;
 
   function active() {
-    return !!settings && settings.enabled && (settings.stageButton || settings.pipelineButton || settings.labelsWarning);
+    return !!settings && settings.enabled
+      && (settings.tgButton || settings.stageButton || settings.pipelineButton || settings.labelsWarning);
   }
 
   function sync() {

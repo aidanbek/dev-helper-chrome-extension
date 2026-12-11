@@ -7,6 +7,8 @@
     slug: 'jira-issue',
     title: 'Задачи Jira',
     description:
+      'Кнопка Telegram в задаче Jira (например, «Забронировать stage»): открывает чат Telegram с текстом по шаблону — ' +
+      'проекты и ссылки MR из поля задачи, ключ задачи; в статусе из настроек или в любом. ' +
       'Кнопка «Залить на stage» в задаче Jira, пока задача в статусе «Тестирование»: открывает MR из поля задачи ' +
       'в GitLab, а там фича «Merge requests» проверяет его и открывает форму MR на stage. ' +
       'Кнопка «Pipeline ветки» в задаче с одной из заданных меток: открывает последний pipeline исходной ветки MR, ' +
@@ -37,6 +39,11 @@
     defaults: {
       enabled: true,
       hosts: [],
+      tgButton: true,
+      tgLabel: 'Забронировать stage',
+      tgStatus: 'Тестирование',
+      tgChat: '',
+      tgTemplate: '/stage_take {projects}',
       stageButton: true,
       stageStatus: 'Тестирование',
       mrField: 'Merge Request',

@@ -3,6 +3,39 @@
   Поля с data-field загружаются и сохраняются автоматически.
 -->
 <fieldset>
+  <legend>Кнопка Telegram</legend>
+  <div class="checkbox">
+    <input type="checkbox" id="jira-tgButton" data-field="tgButton">
+    <label for="jira-tgButton">Кнопка, которая открывает чат Telegram с готовым текстом</label>
+  </div>
+  <p class="hint">
+    Первая в блоке под статусом задачи. Клик открывает в Telegram Desktop (<code>tg://</code>) чат, где в поле ввода
+    уже стоит текст по шаблону, — его остаётся отправить. Средний клик или «Открыть в новой вкладке» — та же ссылка
+    через <code>t.me</code> в браузере. Нет чата или шаблона — кнопки нет.
+  </p>
+  <label for="jira-tgLabel">Название кнопки</label>
+  <input type="text" id="jira-tgLabel" data-field="tgLabel" placeholder="Забронировать stage">
+  <p class="hint">Пусто — «Забронировать stage».</p>
+  <label for="jira-tgStatus">Статус задачи</label>
+  <input type="text" id="jira-tgStatus" data-field="tgStatus" placeholder="Тестирование" spellcheck="false">
+  <p class="hint">Кнопка показывается только в этом статусе, без учёта регистра. Пусто — в любом статусе.</p>
+  <label for="jira-tgChat">Чат</label>
+  <input type="text" id="jira-tgChat" data-field="tgChat" placeholder="example_bot" spellcheck="false">
+  <p class="hint">
+    Username бота, человека или публичной группы: <code>example_bot</code>, <code>@example_bot</code> или
+    <code>https://t.me/example_bot</code>. Приватные группы не поддерживаются: Telegram подставляет текст
+    только в чат с username.
+  </p>
+  <label for="jira-tgTemplate">Шаблон текста</label>
+  <input type="text" id="jira-tgTemplate" data-field="tgTemplate" placeholder="/stage_take {projects}" spellcheck="false">
+  <p class="hint">
+    Подстановки: <code>{projects}</code> — проекты MR из поля задачи последним сегментом пути, через пробел
+    (<code>group/sub/main-backend</code> → <code>main-backend</code>); <code>{paths}</code> — полные пути проектов;
+    <code>{key}</code> — ключ задачи; <code>{mrs}</code> — ссылки на MR. Есть подстановка про MR, а в поле нет ни одной
+    ссылки — кнопка неактивна, причина написана рядом.
+  </p>
+</fieldset>
+<fieldset>
   <legend>Залить на stage</legend>
   <div class="checkbox">
     <input type="checkbox" id="jira-stageButton" data-field="stageButton">

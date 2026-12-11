@@ -26,5 +26,10 @@
     return m ? m[1] : '';
   }
 
-  DevHelper.mrLinks = { find, ref, iid };
+  function project(url) {
+    const m = url.match(/^https?:\/\/[^/]+\/(.+?)\/-\/merge_requests\/\d+/);
+    return m ? m[1] : '';
+  }
+
+  DevHelper.mrLinks = { find, ref, iid, project };
 })();
