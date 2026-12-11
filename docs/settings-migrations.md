@@ -38,4 +38,4 @@ Content scripts и окно расширения миграции не запу�
 
 | Шаг | Релиз | Что делает |
 |---|---|---|
-| 2 | 1.12.x | ключи без префикса (`template`, `rules`, …) — под `mergeRequests.`; строка `mergeRequests.commentPrefixes` — список `{ name, color: '' }` |
+| 2 | 1.12.1 | ключи без префикса (`template`, `rules`, …) — под `mergeRequests.`; строка `mergeRequests.commentPrefixes` — список `{ name, color: '' }` |

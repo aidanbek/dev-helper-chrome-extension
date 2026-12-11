@@ -119,6 +119,16 @@ Settings import and export — as a file, via the clipboard or from a URL: a bac
 Works only on sites you add in the settings: access is requested for each site separately.
 No data is collected: settings stay in your browser, pages are processed locally.
 
+### Что нового в 1.12.1 / What's new in 1.12.1
+
+RU:
+• Внутренние улучшения без изменения поведения.
+• Настройки старого формата приводятся к текущему при обновлении и при импорте файла.
+
+EN:
+• Internal improvements, no behavior changes.
+• Settings in an older format are upgraded on update and on file import.
+
 ### Что нового в 1.12.0 / What's new in 1.12.0
 
 RU:
