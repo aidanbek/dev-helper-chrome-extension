@@ -1,7 +1,7 @@
 // Расширение целиком: установка, service worker, страница настроек.
 const { test, expect } = require('./support/fixtures');
 
-const FEATURES = ['Merge requests', 'Задачи Jira', 'Релизы Jira', 'Переходы', 'Cookie'];
+const FEATURES = ['Merge requests', 'Jira', 'Задачи Jira', 'Релизы Jira', 'Переходы', 'Cookie'];
 
 test('после установки без сайтов настройки открываются на разделе импорта', async ({ context, extensionId }) => {
   const url = 'chrome-extension://' + extensionId + '/options/options.html#backup';

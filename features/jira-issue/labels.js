@@ -27,9 +27,8 @@
   const PAGE_RE = /^\/browse\/[A-Z][A-Z0-9_]*-\d+\/?$/;
   // Ключей в одном запросе (key in (…)) — не больше страницы поиска
   const BATCH = 100;
-  // Обязательные метки — общие с фичей «Релизы Jira», задаются в её настройках
-  const RELEASE_ID = 'jiraRelease';
-  const RELEASE_DEFAULTS = { requiredLabels: '', exemptTypes: '' };
+  // Обязательные метки — общие с фичей «Релизы Jira», задаются в разделе «Jira»
+  const jira = DevHelper.getFeature('jira');
 
   // Ключ → метки задачи; ключа нет — ещё не загружали, null — Jira задачу не вернула
   const labelsByKey = new Map();
@@ -290,7 +289,7 @@
   // Jira — SPA: таблица догружается, сворачивается и перерисовывается без перезагрузки страницы
   const { sync } = DevHelper.mountFeature({
     feature,
-    use: { [RELEASE_ID]: RELEASE_DEFAULTS },
+    use: { [jira.id]: jira.defaults },
     onSettings(values) {
       settings = values;
     },

@@ -6,6 +6,7 @@
 
   const DevHelper = globalThis.DevHelper;
   const feature = DevHelper.getFeature('jiraRelease');
+  const jira = DevHelper.getFeature('jira');
   const log = DevHelper.log;
 
   const BAR_CLASS = 'dhr-labels';
@@ -102,7 +103,7 @@
   }
 
   async function fetchAll(id) {
-    const fieldName = settings.mrField || feature.defaults.mrField;
+    const fieldName = (shared && shared.mrField) || jira.defaults.mrField;
     let mrFieldId = null;
     let note = '';
     if (settings.rowMrLinks) {
@@ -194,15 +195,15 @@
 
   // Обязательные метки из настроек: через запятую или пробел, без учёта регистра
   function requiredLabels() {
-    return parseRequired(settings && settings.requiredLabels);
+    return parseRequired(shared && shared.requiredLabels);
   }
 
   function excludedLabels() {
-    return parseRequired(settings && settings.excludedLabels);
+    return parseRequired(shared && shared.excludedLabels);
   }
 
   function exemptTypes() {
-    return parseTypes(settings && settings.exemptTypes);
+    return parseTypes(shared && shared.exemptTypes);
   }
 
   function isExempt(key) {
@@ -681,18 +682,24 @@
   // ---------- жизненный цикл ----------
 
   let settings = null;
+  let shared = null;
 
   function active() {
-    return !!settings && settings.enabled;
+    return !!settings && !!shared && settings.enabled;
   }
 
   // Jira — SPA: на страницу релиза переходят без перезагрузки, список догружается и перерисовывается
   const { sync } = DevHelper.mountFeature({
     feature,
+    use: { [jira.id]: jira.defaults },
     onSettings(values, changes, initial) {
       settings = values;
       // Поле MR приходит в том же запросе, что и метки: включили ссылки или сменили поле — загружаем заново
-      if (!initial && version && ('rowMrLinks' in changes || 'mrField' in changes)) load(version);
+      if (!initial && version && 'rowMrLinks' in changes) load(version);
+    },
+    onUse(id, values, changes, initial) {
+      shared = values;
+      if (!initial && version && 'mrField' in changes) load(version);
     },
     render() {
       if (!active()) {

@@ -7,6 +7,19 @@
 
   const MR_LEGACY_KEYS = ['template', 'boldTitle', 'hotkey', 'listButtons', 'openTelegram', 'telegramApp', 'defaultTopicUrl', 'rules'];
 
+  const JIRA_FEATURES = ['jiraIssue', 'jiraRelease'];
+  const JIRA_MR_FIELD = 'Merge Request';
+  const JIRA_LABEL_KEYS = ['requiredLabels', 'excludedLabels', 'exemptTypes'];
+
+  function jiraMrField(items) {
+    const values = JIRA_FEATURES.map((id) => items[id + '.mrField']).filter((value) => typeof value === 'string');
+    const custom = values.filter((value) => value.trim() && value.trim() !== JIRA_MR_FIELD);
+    if (custom.length > 1 && custom[0].trim() !== custom[1].trim()) {
+      DevHelper.log('поле MR в «Задачах Jira» и «Релизах Jira» разное — в раздел «Jira» взято', custom[0]);
+    }
+    return custom.length ? custom[0] : values[0];
+  }
+
   const STEPS = {
     2(items) {
       for (const name of MR_LEGACY_KEYS) {
@@ -19,14 +32,38 @@
         items['mergeRequests.commentPrefixes'] = DevHelper.splitList(prefixes).map((name) => ({ name, color: '' }));
       }
       return items;
+    },
+
+    3(items, { file } = {}) {
+      const hosts = ['jira', ...JIRA_FEATURES]
+        .map((id) => items[id + '.hosts'])
+        .filter(Array.isArray)
+        .flat();
+      if (hosts.length) items['jira.hosts'] = Array.from(new Set(hosts));
+
+      if (!('jira.mrField' in items)) {
+        const mrField = jiraMrField(items);
+        if (mrField !== undefined) items['jira.mrField'] = mrField;
+      }
+
+      for (const name of JIRA_LABEL_KEYS) {
+        const key = 'jiraRelease.' + name;
+        if (key in items && !('jira.' + name in items)) items['jira.' + name] = items[key];
+      }
+
+      if (file) {
+        for (const id of JIRA_FEATURES) ['hosts', 'mrField'].forEach((name) => delete items[id + '.' + name]);
+        JIRA_LABEL_KEYS.forEach((name) => delete items['jiraRelease.' + name]);
+      }
+      return items;
     }
   };
 
   const SCHEMA = Math.max(1, ...Object.keys(STEPS).map(Number));
 
-  function upgrade(items, from) {
+  function upgrade(items, from, context = {}) {
     let result = JSON.parse(JSON.stringify(items));
-    for (let version = from + 1; version <= SCHEMA; version++) result = STEPS[version](result) || result;
+    for (let version = from + 1; version <= SCHEMA; version++) result = STEPS[version](result, context) || result;
     return result;
   }
 

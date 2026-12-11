@@ -33,3 +33,28 @@ test('background приводит настройки к текущей схем�
     'mergeRequests.rules': [{ project: 'g', url: 'https://t.me/c/1/2' }]
   });
 });
+
+test('сайты и общие настройки Jira переезжают в раздел «Jira» и работают для обеих фич', async ({ optionsPage, ext }) => {
+  await ext.worker.evaluate(() => chrome.storage.sync.set({ 'meta.schema': 2 }));
+  await ext.setStorage({
+    'jiraIssue.hosts': ['jira.example.com'],
+    'jiraRelease.mrField': 'MR link',
+    'jiraRelease.requiredLabels': 'back, front'
+  });
+
+  await optionsPage.reload();
+  await expect.poll(() => ext.getStorage(['jira.hosts', 'jira.mrField', 'jira.requiredLabels'])).toEqual({
+    'jira.hosts': ['jira.example.com'],
+    'jira.mrField': 'MR link',
+    'jira.requiredLabels': 'back, front'
+  });
+  expect(await ext.getStorage(['jiraIssue.hosts'])).toEqual({ 'jiraIssue.hosts': ['jira.example.com'] });
+
+  await expect.poll(async () => (await ext.registeredScripts()).map((s) => s.id))
+    .toEqual(expect.arrayContaining(['feature-jiraIssue', 'feature-jiraRelease']));
+
+  await optionsPage.goto(optionsPage.url().split('#')[0] + '#jira');
+  const section = optionsPage.locator('section.panel#jira');
+  await expect(section.locator('.site-host')).toHaveText(['jira.example.com']);
+  await expect(section.getByLabel('Поле со ссылкой на MR')).toHaveValue('MR link');
+});

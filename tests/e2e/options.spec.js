@@ -79,7 +79,7 @@ test.describe('сайты фичи', () => {
   });
 
   test('мусор вместо адреса не добавляется', async ({ optionsPage, ext }) => {
-    const section = await openSection(optionsPage, 'jira-issue');
+    const section = await openSection(optionsPage, 'jira');
     const sites = section.locator('fieldset.sites');
     await sites.getByLabel('Адреса Jira').fill('не сайт');
     await sites.getByLabel('Адреса Jira').press('Enter');
@@ -87,13 +87,13 @@ test.describe('сайты фичи', () => {
     await expect(optionsPage.locator('#status')).toHaveText('Не похоже на адрес сайта: не сайт');
     await expect(optionsPage.locator('#status')).toHaveClass(/error/);
     await expect(sites.locator('.site')).toHaveCount(0);
-    expect(await ext.getStorage(['jiraIssue.hosts'])).toEqual({});
+    expect(await ext.getStorage(['jira.hosts'])).toEqual({});
   });
 
   test('удаление сайта снимает content script', async ({ optionsPage, ext }) => {
     await ext.enableOn('jiraIssue', 'jira.example.com');
     await optionsPage.reload();
-    const section = await openSection(optionsPage, 'jira-issue');
+    const section = await openSection(optionsPage, 'jira');
     const sites = section.locator('fieldset.sites');
     await expect(sites.locator('.site-host')).toHaveText(['jira.example.com']);
 
@@ -217,5 +217,29 @@ test.describe('правила по проектам и префиксы Merge re
         'mergeRequests.stageRules': [],
         'mergeRequests.commentPrefixes': [{ name: 'nit', color: '' }, { name: 'question', color: '#1f75cb' }]
       });
+  });
+});
+
+test.describe('раздел «Jira»', () => {
+  test('без переключателя, с сайтами и общими настройками; у фич Jira блока «Сайты» нет', async ({ optionsPage, ext }) => {
+    const section = await openSection(optionsPage, 'jira');
+    await expect(section.locator('.switch')).toHaveCount(0);
+    await expect(optionsPage.locator('#nav .nav-item[href="#jira"] .nav-dot')).toHaveCount(0);
+    await expect(section.locator('fieldset.sites')).toHaveCount(1);
+    await expect((await openSection(optionsPage, 'jira-issue')).locator('fieldset.sites')).toHaveCount(0);
+    await expect((await openSection(optionsPage, 'jira-release')).locator('fieldset.sites')).toHaveCount(0);
+
+    await openSection(optionsPage, 'jira');
+    await section.getByLabel('Поле со ссылкой на MR').fill('MR link');
+    await optionsPage.locator('#save').click();
+    await expect(optionsPage.locator('#status')).toHaveText('Сохранено');
+    expect(await ext.getStorage(['jira.mrField', 'jira.enabled', 'jiraIssue.mrField', 'jiraRelease.mrField']))
+      .toEqual({ 'jira.mrField': 'MR link' });
+  });
+
+  test('сайт из раздела «Jira» регистрирует скрипты обеих фич', async ({ ext }) => {
+    await ext.setStorage({ 'jira.hosts': ['jira.example.com'] });
+    await expect.poll(async () => (await ext.registeredScripts()).map((s) => s.id).sort())
+      .toEqual(expect.arrayContaining(['feature-jiraIssue', 'feature-jiraRelease']));
   });
 });

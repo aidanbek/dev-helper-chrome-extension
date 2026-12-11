@@ -81,3 +81,68 @@ test('run: параллельные вызовы делят один прохо�
   const [a, b] = await Promise.all([DevHelper.migrations.run(), DevHelper.migrations.run()]);
   assert.equal(a, b);
 });
+
+const JIRA_BEFORE = {
+  'meta.schema': 2,
+  'jiraIssue.hosts': ['a.example.com', 'b.example.com'],
+  'jiraRelease.hosts': ['b.example.com', 'c.example.com'],
+  'jiraIssue.mrField': 'Merge Request',
+  'jiraRelease.mrField': 'MR link',
+  'jiraRelease.requiredLabels': 'back, front',
+  'jiraRelease.excludedLabels': 'docs',
+  'jiraRelease.exemptTypes': 'Epic',
+  'jiraIssue.tgChat': 'bot'
+};
+
+test('3: хосты Jira объединяются, поле MR — не по умолчанию, метки — из «Релизов»; старые ключи остаются', () => {
+  const { DevHelper } = setup();
+  const items = { ...JIRA_BEFORE };
+  delete items['meta.schema'];
+  const result = plain(DevHelper.migrations.STEPS[3]({ ...items }));
+  assert.deepEqual(result, {
+    ...items,
+    'jira.hosts': ['a.example.com', 'b.example.com', 'c.example.com'],
+    'jira.mrField': 'MR link',
+    'jira.requiredLabels': 'back, front',
+    'jira.excludedLabels': 'docs',
+    'jira.exemptTypes': 'Epic'
+  });
+});
+
+test('3: разные свои поля MR — побеждает «Задачи Jira»; оба по умолчанию — умолчание', () => {
+  const { DevHelper } = setup();
+  const step = DevHelper.migrations.STEPS[3];
+  assert.equal(step({ 'jiraIssue.mrField': 'A', 'jiraRelease.mrField': 'B' })['jira.mrField'], 'A');
+  assert.equal(step({ 'jiraIssue.mrField': 'Merge Request', 'jiraRelease.mrField': 'Merge Request' })['jira.mrField'], 'Merge Request');
+  assert.equal('jira.mrField' in step({ 'jiraIssue.tgChat': 'x' }), false);
+});
+
+test('3: уже заданное в «Jira» не перезаписывается, хосты дополняются', () => {
+  const { DevHelper } = setup();
+  const result = plain(DevHelper.migrations.STEPS[3]({
+    'jira.hosts': ['z.example.com'],
+    'jira.requiredLabels': 'qa',
+    'jiraIssue.hosts': ['a.example.com'],
+    'jiraRelease.requiredLabels': 'back'
+  }));
+  assert.deepEqual(result['jira.hosts'], ['z.example.com', 'a.example.com']);
+  assert.equal(result['jira.requiredLabels'], 'qa');
+});
+
+test('3: в файле старые ключи удаляются сразу', () => {
+  const { DevHelper } = setup();
+  const items = { ...JIRA_BEFORE };
+  delete items['meta.schema'];
+  const result = plain(DevHelper.migrations.STEPS[3](items, { file: true }));
+  assert.deepEqual(Object.keys(result).filter((key) => !key.startsWith('jira.')), ['jiraIssue.tgChat']);
+});
+
+test('run: со схемы 2 — только шаг 3', async () => {
+  const { DevHelper, data } = setup({ ...JIRA_BEFORE, hotkey: false });
+  const result = plain(await DevHelper.migrations.run());
+  assert.equal(result.from, 2);
+  assert.deepEqual(result.removed, []);
+  assert.equal(data.get('hotkey'), false);
+  assert.deepEqual(data.get('jira.hosts'), ['a.example.com', 'b.example.com', 'c.example.com']);
+  assert.deepEqual(data.get('jiraIssue.hosts'), ['a.example.com', 'b.example.com']);
+});

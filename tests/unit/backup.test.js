@@ -8,6 +8,7 @@ const FILES = [
   'common/migrations.js',
   'common/backup.js',
   'features/merge-requests/feature.js',
+  'features/jira/feature.js',
   'features/jira-issue/feature.js',
   'features/jira-release/feature.js',
   'features/redirects/feature.js',
@@ -37,7 +38,8 @@ test('build: все фичи, team — без личных настроек', as
   const { DevHelper } = setup({ 'mergeRequests.myUsername': 'jdoe', 'redirects.hotkey': false });
   const full = plain(await DevHelper.backup.build('full'));
   assert.equal(full.app, 'dev-helper');
-  assert.deepEqual(Object.keys(full.features).sort(), ['cookies', 'jiraIssue', 'jiraRelease', 'mergeRequests', 'redirects']);
+  assert.deepEqual(Object.keys(full.features).sort(), ['cookies', 'jira', 'jiraIssue', 'jiraRelease', 'mergeRequests', 'redirects']);
+  assert.equal('hosts' in full.features.jiraIssue.settings, false);
   assert.equal(full.features.mergeRequests.settings.myUsername, 'jdoe');
   assert.equal(full.features.redirects.settings.hotkey, false);
   assert.equal(full.features.redirects.version, 1);
@@ -81,12 +83,12 @@ test('plan: неизменённые значения не попадают, с�
 test('apply и missingHosts: пишется только выбранное', async () => {
   const { DevHelper, chrome } = setup({}, { grantedHosts: ['a.example.com'] });
   const planned = await DevHelper.backup.plan(file({
-    jiraIssue: { version: 1, settings: { hosts: ['a.example.com', 'b.example.com'] } },
+    jira: { version: 1, settings: { hosts: ['a.example.com', 'b.example.com'] } },
     redirects: { version: 1, settings: { hotkey: false } }
   }));
-  assert.deepEqual(plain(await DevHelper.backup.missingHosts(planned, ['jiraIssue'])), ['b.example.com']);
-  await DevHelper.backup.apply(planned, ['jiraIssue']);
-  assert.deepEqual(chrome.storage.sync.data.get('jiraIssue.hosts'), ['a.example.com', 'b.example.com']);
+  assert.deepEqual(plain(await DevHelper.backup.missingHosts(planned, ['jira'])), ['b.example.com']);
+  await DevHelper.backup.apply(planned, ['jira']);
+  assert.deepEqual(chrome.storage.sync.data.get('jira.hosts'), ['a.example.com', 'b.example.com']);
   assert.equal(chrome.storage.sync.data.has('redirects.hotkey'), false);
 });
 
@@ -118,4 +120,18 @@ test('plan: файл текущей схемы не мигрирует, нове
   const newer = await DevHelper.backup.plan(file({ redirects: { version: 1, settings: { hotkey: false } } }, { schema: schema + 1 }));
   assert.deepEqual(plain(newer.features[0].values), { hotkey: false });
   assert.match(newer.features[0].notes[0], /более новой версии/);
+});
+
+test('plan: файл до группы «Jira» — сайты и общие настройки переезжают в неё без лишних пропусков', async () => {
+  const { DevHelper } = setup();
+  const planned = await DevHelper.backup.plan(file({
+    jiraIssue: { version: 1, settings: { hosts: ['a.example.com'], mrField: 'MR link', tgChat: 'bot' } },
+    jiraRelease: { version: 1, settings: { hosts: ['b.example.com'], requiredLabels: 'back', rowLabels: false } }
+  }, { schema: 2 }));
+  const byId = Object.fromEntries(planned.features.map((item) => [item.feature.id, item]));
+  assert.deepEqual(plain(byId.jira.values), { hosts: ['a.example.com', 'b.example.com'], mrField: 'MR link', requiredLabels: 'back' });
+  assert.deepEqual(plain(byId.jiraIssue.values), { tgChat: 'bot' });
+  assert.deepEqual(plain(byId.jiraRelease.values), { rowLabels: false });
+  assert.deepEqual(plain(byId.jiraIssue.skipped), []);
+  assert.deepEqual(plain(byId.jiraRelease.skipped), []);
 });

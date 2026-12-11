@@ -15,14 +15,14 @@
     // Релиз — /projects/KEY/versions/ID или /jira/software/(c/)projects/KEY/versions/ID; в Jira-SPA на него
     // переходят без перезагрузки, поэтому скрипт загружается на всех страницах Jira и сам проверяет адрес
     content: {
-      sitesLabel: 'Адреса Jira',
-      sitesPlaceholder: 'example.atlassian.net',
+      hostsFrom: 'jira',
       paths: ['/browse/*', '/jira/*', '/issues*', '/projects/*'],
       js: [
         'common/jira-api.js',
         'common/mr-links.js',
         'common/clipboard.js',
         'common/label-filter.js',
+        'features/jira/feature.js',
         'features/jira-release/feature.js',
         'features/jira-release/content.js'
       ],
@@ -30,14 +30,9 @@
     },
     defaults: {
       enabled: true,
-      hosts: [],
-      requiredLabels: '',
-      excludedLabels: '',
-      exemptTypes: '',
       rowLabels: true,
       rowMrLinks: true,
-      rowChecklist: true,
-      mrField: 'Merge Request'
+      rowChecklist: true
     }
   });
 })();

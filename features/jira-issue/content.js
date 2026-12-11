@@ -17,9 +17,8 @@
   const WARNING_TEXT = '⚠ Нет обязательной метки';
   const EXCLUDE_TEXT = '⛔ Не для релиза: метка ';
   const CONFLICT_TEXT = '⚠ Проверьте метки: есть и обязательная метка, и метка не для релиза';
-  // Обязательные метки — общие с фичей «Релизы Jira», задаются в её настройках
-  const RELEASE_ID = 'jiraRelease';
-  const RELEASE_DEFAULTS = { requiredLabels: '', excludedLabels: '', exemptTypes: '' };
+  // Обязательные метки и поле MR — общие с фичей «Релизы Jira», задаются в разделе «Jira»
+  const jira = DevHelper.getFeature('jira');
   const { isRequired, hasRequired, parseRequired, parseTypes, isExemptType } = DevHelper.labelFilter;
   const EMPTY_VALUES = ['none', 'нет', 'отсутствует'];
   const VERSION_LINK = 'a[href*="/versions/"], a[href*="fixVersion"]';
@@ -259,8 +258,7 @@
 
   // url — MR, который можно открывать; note — строка рядом с кнопками: какой MR или что мешает
   function describe(anchor, kinds) {
-    const current = settings || feature.defaults;
-    const fieldName = current.mrField || feature.defaults.mrField;
+    const fieldName = mrFieldValue || jira.defaults.mrField;
     const field = findField(anchor, normalize(fieldName));
     const key = issueKeyOf(anchor);
     if (!field) return { note: 'В задаче нет поля «' + fieldName + '»', key, urls: [] };
@@ -468,6 +466,7 @@
   let requiredValue = '';
   let excludedValue = '';
   let exemptValue = '';
+  let mrFieldValue = '';
 
   function active() {
     return !!settings && settings.enabled
@@ -478,7 +477,7 @@
   // characterData — смена статуса правит текст кнопки статуса
   const { sync } = DevHelper.mountFeature({
     feature,
-    use: { [RELEASE_ID]: RELEASE_DEFAULTS },
+    use: { [jira.id]: jira.defaults },
     onSettings(values) {
       settings = values;
     },
@@ -486,6 +485,7 @@
       requiredValue = values.requiredLabels;
       excludedValue = values.excludedLabels;
       exemptValue = values.exemptTypes;
+      mrFieldValue = values.mrField;
     },
     render() {
       if (active()) mount();

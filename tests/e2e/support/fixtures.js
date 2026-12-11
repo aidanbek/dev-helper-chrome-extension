@@ -100,10 +100,19 @@ function extensionHelpers(worker) {
         (await chrome.scripting.getRegisteredContentScripts()).map((script) => ({ id: script.id, matches: script.matches })));
     },
 
-    // Включить content script фичи на сайте и дождаться, пока background его зарегистрирует
+    // Включить content script фичи на сайте и дождаться, пока background его зарегистрирует.
+    // Сайты и общие настройки фичи с content.hostsFrom пишутся в её группу (например, «Jira»)
     async enableOn(featureId, host, settings = {}) {
-      const items = { [featureId + '.hosts']: [host] };
-      for (const [name, value] of Object.entries(settings)) items[featureId + '.' + name] = value;
+      const owners = await worker.evaluate(({ id, names }) => {
+        const feature = globalThis.DevHelper.getFeature(id);
+        const group = (feature.content && feature.content.hostsFrom) || null;
+        const ownerOf = (name) => (!group || name in feature.defaults ? id : group);
+        return { hosts: group || id, settings: names.map(ownerOf) };
+      }, { id: featureId, names: Object.keys(settings) });
+      const items = { [owners.hosts + '.hosts']: [host] };
+      Object.entries(settings).forEach(([name, value], i) => {
+        items[owners.settings[i] + '.' + name] = value;
+      });
       await this.setStorage(items);
       await expect.poll(async () => {
         const script = (await this.registeredScripts()).find((s) => s.id === 'feature-' + featureId);

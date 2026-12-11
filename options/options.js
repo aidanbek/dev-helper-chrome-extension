@@ -166,10 +166,12 @@
     description.textContent = feature.description || '';
     text.append(title, description);
 
+    const group = feature.kind === 'group';
     const toggle = document.createElement('label');
     toggle.className = 'switch';
     toggle.innerHTML = '<input type="checkbox"><span class="switch-track"></span><span>Включено</span>';
-    header.append(text, toggle);
+    header.append(text);
+    if (!group) header.append(toggle);
 
     const body = document.createElement('div');
     body.className = 'panel-body';
@@ -182,19 +184,20 @@
     const nav = document.createElement('a');
     nav.className = 'nav-item';
     nav.href = '#' + feature.slug;
-    nav.innerHTML = '<span class="nav-dot"></span>';
+    if (!group) nav.innerHTML = '<span class="nav-dot"></span>';
     nav.append(feature.title);
     navEl.appendChild(nav);
 
-    const enabledInput = toggle.querySelector('input');
+    const enabledInput = group ? null : toggle.querySelector('input');
     const renderEnabled = () => {
+      if (!enabledInput) return;
       panel.classList.toggle('is-disabled', !enabledInput.checked);
       nav.classList.toggle('disabled', !enabledInput.checked);
     };
-    enabledInput.addEventListener('change', renderEnabled);
+    if (enabledInput) enabledInput.addEventListener('change', renderEnabled);
 
     const section = { feature, panel, body, nav, enabledInput, renderEnabled, hosts: [] };
-    if (feature.content) buildSites(section);
+    if (feature.content && !feature.content.hostsFrom) buildSites(section);
     initTags(body);
     if (feature.options && feature.options.init) feature.options.init(body);
 
@@ -388,10 +391,10 @@
   async function loadSection(section) {
     const { feature, body, enabledInput, renderEnabled } = section;
     const values = await DevHelper.storage.getFeature(feature.id, feature.defaults);
-    enabledInput.checked = !!values.enabled;
+    if (enabledInput) enabledInput.checked = !!values.enabled;
     renderEnabled();
     loadFields(body, values);
-    section.hosts = values.hosts || [];
+    section.hosts = section.sites ? values.hosts || [] : [];
     await renderSites(section);
     if (feature.options && feature.options.load) feature.options.load(body, values);
   }
@@ -419,9 +422,9 @@
       for (const { feature, body, enabledInput } of featureSections()) {
         const values = {
           ...collectFields(body, feature.defaults),
-          ...(feature.options && feature.options.collect ? feature.options.collect(body) : {}),
-          enabled: enabledInput.checked
+          ...(feature.options && feature.options.collect ? feature.options.collect(body) : {})
         };
+        if (enabledInput) values.enabled = enabledInput.checked;
         await DevHelper.storage.setFeature(feature.id, values);
       }
       setStatus('Сохранено');

@@ -7,6 +7,7 @@ importScripts(
   'common/sites.js',
   'common/migrations.js',
   'features/merge-requests/feature.js',
+  'features/jira/feature.js',
   'features/jira-issue/feature.js',
   'features/jira-release/feature.js',
   'features/redirects/feature.js',
@@ -35,7 +36,7 @@ async function syncContentScripts() {
 
   const scripts = [];
   for (const feature of contentFeatures()) {
-    const { hosts } = await DevHelper.storage.getFeature(feature.id, { hosts: [] });
+    const { hosts } = await DevHelper.storage.getFeature(feature.content.hostsFrom || feature.id, { hosts: [] });
     const allowed = [];
     for (const host of hosts || []) {
       if (await DevHelper.sites.hasAccess(host)) allowed.push(host);
@@ -64,7 +65,7 @@ function scheduleSync() {
 }
 
 async function hasAnySites() {
-  for (const feature of contentFeatures()) {
+  for (const feature of contentFeatures().filter((item) => !item.content.hostsFrom)) {
     const { hosts } = await DevHelper.storage.getFeature(feature.id, { hosts: [] });
     if (hosts && hosts.length) return true;
   }

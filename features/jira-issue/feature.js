@@ -18,16 +18,16 @@
       'красное — если у задачи с заполненным Fix versions метка не для релиза. ' +
       'На странице задачи — метки под названием в строках таблиц (Child work items эпика): все, обязательные — первыми, ' +
       'и фильтр по меткам над таблицей (Shift+клик — исключить метку, режим «ИЛИ / И»).',
-    // Content script регистрирует background на хостах из настройки hosts, к которым выдан доступ.
+    // Content script регистрирует background на хостах группы «Jira», к которым выдан доступ.
     // Задача открывается и отдельной страницей (/browse/KEY), и модальным окном на досках, в бэклоге и поиске
     content: {
-      sitesLabel: 'Адреса Jira',
-      sitesPlaceholder: 'example.atlassian.net',
+      hostsFrom: 'jira',
       paths: ['/browse/*', '/jira/*', '/issues*'],
       js: [
         'common/jira-api.js',
         'common/mr-links.js',
         'common/label-filter.js',
+        'features/jira/feature.js',
         'features/jira-issue/feature.js',
         'features/jira-issue/content.js',
         'features/jira-issue/labels.js'
@@ -36,7 +36,6 @@
     },
     defaults: {
       enabled: true,
-      hosts: [],
       tgButton: true,
       tgLabel: 'Забронировать stage',
       tgStatus: 'Тестирование',
@@ -44,7 +43,6 @@
       tgTemplate: '/stage_take {projects}',
       stageButton: true,
       stageStatus: 'Тестирование',
-      mrField: 'Merge Request',
       pipelineButton: true,
       pipelineLabels: '',
       labelsField: 'Labels',

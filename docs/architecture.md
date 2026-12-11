@@ -15,6 +15,11 @@
 
 Настройки хранятся в `chrome.storage.sync` отдельными ключами `<id фичи>.<настройка>` (`common/storage.js`).
 
+**Группа** — запись реестра с `kind: 'group'` (`features/jira/feature.js`): общие настройки нескольких фич.
+Своего content script и переключателя «Включено» у неё нет; на странице настроек — свой раздел, в экспорте —
+как обычная фича. Фича с `content.hostsFrom: '<id группы>'` берёт сайты из группы: блока «Сайты» у неё нет,
+background регистрирует её content script на хостах группы, а общие настройки она читает через `use`.
+
 ## Content scripts
 
 Background регистрирует content script фичи только на хостах из её настройки `hosts`, к которым выдан доступ.
@@ -29,14 +34,15 @@ const { sync } = DevHelper.mountFeature({
   feature,
   use: { jiraRelease: { requiredLabels: '' } },
   onSettings(settings, changes, initial) {},
-  onUse(featureId, values, changes) {},
+  onUse(featureId, values, changes, initial) {},
   render() {}
 });
 ```
 
 - загружает настройки фичи и вызывает `onSettings` с полными настройками; при изменении — с полными
   настройками и только изменёнными значениями (`initial = false`);
-- `use` — настройки других фич с умолчаниями: загружаются и отслеживаются только перечисленные;
+- `use` — настройки других фич и групп с умолчаниями: загружаются и отслеживаются только перечисленные,
+  `onUse` получает их полностью и только изменённые (`initial` — первая загрузка);
 - `render` вызывается не чаще раза за кадр (`requestAnimationFrame`) после загрузки, изменения настроек,
   вызова `sync` и любой мутации DOM (`MutationObserver` на `document.documentElement`, `observe: false` — без него);
 - `render` должен писать в DOM только при изменении, иначе мутация снова вызовет `render`.

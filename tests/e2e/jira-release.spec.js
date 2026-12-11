@@ -187,7 +187,7 @@ test.describe('метки не для релиза', () => {
     await expect(page.locator(ALERT)).toHaveCount(0);
     await expect(page.locator(NO_RELEASE_CHIP)).toHaveCount(0);
 
-    await ext.setStorage({ 'jiraRelease.excludedLabels': 'autotest' });
+    await ext.setStorage({ 'jira.excludedLabels': 'autotest' });
     await expect(row(page, 'PRJ-2').locator(BADGE)).toHaveText('не для релиза');
     await expect(page.locator(ALERT)).toContainText('1 задача не для релиза');
     await expect(page.locator(BADGE)).toHaveCount(1);
@@ -229,7 +229,7 @@ test.describe('типы задач без обязательных меток', 
 
     await expect(page.locator(NO_REQUIRED_CHIP)).toHaveText('без обязательных меток · 3');
 
-    await ext.setStorage({ 'jiraRelease.exemptTypes': 'Epic' });
+    await ext.setStorage({ 'jira.exemptTypes': 'Epic' });
     await expect(page.locator(NO_REQUIRED_CHIP)).toHaveText('без обязательных меток · 2');
   });
 });

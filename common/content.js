@@ -35,7 +35,7 @@
     for (const [id, defaults] of Object.entries(use)) {
       storage.getFeature(id, defaults).then((values) => {
         shared[id] = values;
-        if (onUse) onUse(id, values, values);
+        if (onUse) onUse(id, values, values, true);
         sync();
       });
     }
@@ -51,7 +51,7 @@
           const relevant = pick(changes, Object.keys(defaults));
           if (!Object.keys(relevant).length) return;
           shared[id] = { ...(shared[id] || defaults), ...relevant };
-          if (onUse) onUse(id, shared[id], relevant);
+          if (onUse) onUse(id, shared[id], relevant, false);
           sync();
         });
       }

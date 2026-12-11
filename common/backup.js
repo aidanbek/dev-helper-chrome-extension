@@ -70,7 +70,7 @@
 
   function upgradeFeatures(features, from) {
     if (from >= DevHelper.migrations.SCHEMA) return features;
-    return unflatten(DevHelper.migrations.upgrade(flatten(features), from), features);
+    return unflatten(DevHelper.migrations.upgrade(flatten(features), from, { file: true }), features);
   }
 
   // Какие настройки фичи попадают в файл: всё из defaults, кроме exportExclude, а для team — кроме personal
