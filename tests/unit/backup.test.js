@@ -5,6 +5,7 @@ const { load, createChrome, plain } = require('./support/load');
 const FILES = [
   'common/storage.js',
   'common/sites.js',
+  'common/migrations.js',
   'common/backup.js',
   'features/merge-requests/feature.js',
   'features/jira-issue/feature.js',
@@ -40,6 +41,7 @@ test('build: все фичи, team — без личных настроек', as
   assert.equal(full.features.mergeRequests.settings.myUsername, 'jdoe');
   assert.equal(full.features.redirects.settings.hotkey, false);
   assert.equal(full.features.redirects.version, 1);
+  assert.equal(full.schema, DevHelper.migrations.SCHEMA);
 
   const team = plain(await DevHelper.backup.build('team'));
   assert.equal('myUsername' in team.features.mergeRequests.settings, false);
@@ -94,4 +96,26 @@ test('plan: настройка больше лимита sync пропускае
   const planned = await DevHelper.backup.plan(file({ redirects: { version: 1, settings: { rules } } }));
   assert.equal(planned.features[0].skipped[0].name, 'rules');
   assert.match(planned.features[0].skipped[0].reason, /лимита/);
+});
+
+test('plan: файл старой схемы проходит те же миграции, что и storage', async () => {
+  const { DevHelper } = setup();
+  const planned = await DevHelper.backup.plan(file({
+    mergeRequests: { version: 1, settings: { commentPrefixes: 'blocking nit' } },
+    redirects: { version: 1, settings: 'мусор' }
+  }));
+  const [mr, redirects] = planned.features;
+  assert.deepEqual(plain(mr.values), { commentPrefixes: [{ name: 'blocking', color: '' }, { name: 'nit', color: '' }] });
+  assert.deepEqual(plain(redirects.notes), ['нет настроек — фича пропущена']);
+});
+
+test('plan: файл текущей схемы не мигрирует, новее — с заметкой', async () => {
+  const { DevHelper } = setup();
+  const schema = DevHelper.migrations.SCHEMA;
+  const current = await DevHelper.backup.plan(file({ mergeRequests: { version: 1, settings: { commentPrefixes: 'nit' } } }, { schema }));
+  assert.equal(current.features[0].skipped[0].name, 'commentPrefixes');
+
+  const newer = await DevHelper.backup.plan(file({ redirects: { version: 1, settings: { hotkey: false } } }, { schema: schema + 1 }));
+  assert.deepEqual(plain(newer.features[0].values), { hotkey: false });
+  assert.match(newer.features[0].notes[0], /более новой версии/);
 });

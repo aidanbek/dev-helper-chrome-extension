@@ -7,13 +7,15 @@
 //     "kind": "full" | "team",          — team без личных настроек (feature.personal)
 //     "extensionVersion": "1.3.0",      — справочно, при импорте не проверяется
 //     "exportedAt": "2026-10-15T…Z",    — справочно
+//     "schema": 2,                      — версия схемы настроек (DevHelper.migrations.SCHEMA), нет — 1
 //     "features": {
 //       "<id фичи>": { "version": 1, "settings": { "<настройка>": значение, … } }
 //     }
 //   }
 // Имена фич и настроек — те же, что ключи chrome.storage.sync (`<id>.<настройка>`): они и так не меняются
 // между версиями, иначе потерялись бы сохранённые настройки. Переименование или смена смысла настройки —
-// новая feature.settingsVersion и feature.migrate(settings, fromVersion), который поднимает старые файлы.
+// новая миграция в common/migrations.js: те же шаги поднимают и storage, и старые файлы (docs/settings-migrations.md).
+// "version" у фичи — всегда 1, для импорта в старые версии расширения.
 // Импорт терпим к разнице версий: неизвестные фичи и настройки, значения не того типа пропускаются с отчётом,
 // отсутствующие в файле настройки не трогаются. Отказ — только если format новее, чем умеет расширение.
 (() => {
@@ -40,8 +42,35 @@
     return JSON.stringify(a) === JSON.stringify(b);
   }
 
-  function settingsVersion(feature) {
-    return feature.settingsVersion || 1;
+  function hasSettings(entry) {
+    return !!entry && typeof entry.settings === 'object' && entry.settings !== null && !Array.isArray(entry.settings);
+  }
+
+  function flatten(features) {
+    const items = {};
+    for (const [id, entry] of Object.entries(features)) {
+      if (!hasSettings(entry)) continue;
+      for (const [name, value] of Object.entries(entry.settings)) items[id + '.' + name] = value;
+    }
+    return items;
+  }
+
+  function unflatten(items, features) {
+    const result = {};
+    for (const [id, entry] of Object.entries(features)) result[id] = hasSettings(entry) ? { ...entry, settings: {} } : entry;
+    for (const [key, value] of Object.entries(items)) {
+      const dot = key.indexOf('.');
+      if (dot === -1) continue;
+      const id = key.slice(0, dot);
+      if (!hasSettings(result[id])) result[id] = { version: 1, settings: {} };
+      result[id].settings[key.slice(dot + 1)] = value;
+    }
+    return result;
+  }
+
+  function upgradeFeatures(features, from) {
+    if (from >= DevHelper.migrations.SCHEMA) return features;
+    return unflatten(DevHelper.migrations.upgrade(flatten(features), from), features);
   }
 
   // Какие настройки фичи попадают в файл: всё из defaults, кроме exportExclude, а для team — кроме personal
@@ -60,7 +89,7 @@
       exportable(feature, kind).forEach((name) => {
         settings[name] = values[name];
       });
-      features[feature.id] = { version: settingsVersion(feature), settings };
+      features[feature.id] = { version: 1, settings };
     }
     return {
       app: APP,
@@ -68,6 +97,7 @@
       kind,
       extensionVersion: chrome.runtime.getManifest().version,
       exportedAt: new Date().toISOString(),
+      schema: DevHelper.migrations.SCHEMA,
       features
     };
   }
@@ -186,8 +216,10 @@
   // Ничего не пишет. mergeLists — списки (правила, сайты) дополнять, а не заменять
   async function plan(data, { mergeLists = false } = {}) {
     const result = { kind: data.kind, extensionVersion: data.extensionVersion, features: [], unknown: [] };
+    const from = DevHelper.migrations.versionOf(data.schema);
+    const features = upgradeFeatures(data.features, from);
 
-    for (const [id, entry] of Object.entries(data.features)) {
+    for (const [id, entry] of Object.entries(features)) {
       const feature = DevHelper.getFeature(id);
       if (!feature) {
         result.unknown.push(id);
@@ -195,16 +227,13 @@
       }
       const item = { feature, values: {}, changed: [], skipped: [], notes: [] };
       result.features.push(item);
-      if (!entry || typeof entry.settings !== 'object' || entry.settings === null || Array.isArray(entry.settings)) {
+      if (!hasSettings(entry)) {
         item.notes.push('нет настроек — фича пропущена');
         continue;
       }
 
-      let settings = { ...entry.settings };
-      const from = Number.isInteger(entry.version) && entry.version > 0 ? entry.version : 1;
-      const to = settingsVersion(feature);
-      if (from < to && feature.migrate) settings = feature.migrate(settings, from) || settings;
-      if (from > to) item.notes.push('настройки из более новой версии фичи — применены только известные');
+      const settings = { ...entry.settings };
+      if (from > DevHelper.migrations.SCHEMA) item.notes.push('настройки из более новой версии расширения — применены только известные');
 
       const current = await DevHelper.storage.getFeature(feature.id, feature.defaults);
       const allowed = exportable(feature, 'full');

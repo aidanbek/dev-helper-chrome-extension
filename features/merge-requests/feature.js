@@ -79,11 +79,8 @@
       return DevHelper.splitList(value, { separator: /[\s,;]+/ });
     },
     // Префиксы комментариев из настройки: [{ name, color }] без пустых, повторов и двоеточий.
-    // Строка 'blocking, nit' — формат ранних сборок, цвета у неё нет
     commentPrefixList(value) {
-      const items = typeof value === 'string'
-        ? value.split(/[\s,]+/).map((name) => ({ name, color: '' }))
-        : Array.isArray(value) ? value : [];
+      const items = Array.isArray(value) ? value : [];
       const prefixes = [];
       for (const item of items) {
         const name = String((item && item.name) || '').trim().replace(/:+$/, '');
@@ -94,16 +91,6 @@
       return prefixes;
     },
     // Свой username у каждого — в экспорт «для команды» не попадает
-    personal: ['myUsername'],
-    legacyKeys: [
-      'template',
-      'boldTitle',
-      'hotkey',
-      'listButtons',
-      'openTelegram',
-      'telegramApp',
-      'defaultTopicUrl',
-      'rules'
-    ]
+    personal: ['myUsername']
   });
 })();

@@ -839,8 +839,8 @@ Cookie читает и меняет background через `chrome.cookies`, по
   отдельного слоя имён нет. Пишутся все значения, а не только отличные от умолчаний: если умолчания сменятся,
   файл сохранит ваш выбор.
 - **Старый файл в новом расширении** импортируется всегда. Новых настроек в нём нет — они не трогаются.
-  Если настройку переименовали или поменяли её смысл, фича поднимает `settingsVersion` и задаёт
-  `migrate(settings, fromVersion)` — старые файлы приводятся к новому виду при импорте.
+  Поле `schema` — версия схемы настроек; файл старой схемы проходит те же миграции, что и настройки
+  в браузере ([docs/settings-migrations.md](docs/settings-migrations.md)).
 - **Новый файл в старом расширении** импортируется по возможности: неизвестные фичи и настройки, значения
   другого типа (сверка с типом из `defaults`) пропускаются и показываются в превью.
 - Значения больше лимита `chrome.storage.sync` (8 КБ на настройку) пропускаются с объяснением.
@@ -850,12 +850,15 @@ Cookie читает и меняет background через `chrome.cookies`, по
 
 ```
 manifest.json                  манифест MV3
-background.js                  регистрация content scripts на разрешённых сайтах, перенос старых настроек,
-                               пересылка команд во вкладку, меню и клавиша «Переходов»
+background.js                  миграции настроек, регистрация content scripts на разрешённых сайтах,
+                               фоновые файлы фич, пересылка команд во вкладку
 common/
   core.js                      пространство имён DevHelper, реестр фич, лог, метки переходов из Jira
+  text.js                      разбор списков из строки настройки (splitList)
   storage.js                   настройки фичи в chrome.storage.sync (ключи с префиксом фичи)
-  sites.js                     адреса сайтов: нормализация, шаблоны доступа и страниц фичи
+  migrations.js                версия схемы настроек и шаги миграций для storage и импорта
+  content.js                   жизненный цикл content script (mountFeature)
+  sites.js                     адреса сайтов: нормализация, шаблоны доступа и страниц фичи, файлы content script
   clipboard.js                 запись text/plain + text/html в буфер
   jira-api.js                  REST API Jira того же сайта: запрос JSON, поиск задач по JQL, id поля по названию
   mr-links.js                  ссылки на MR GitLab в задачах Jira: поиск в тексте, «group/project!12», номер MR
@@ -870,8 +873,8 @@ common/
 features/
   merge-requests/
     feature.js                 id, название, описание, content script, настройки по умолчанию
-    content.js                 кнопки на странице и в списках MR, шаблон, кнопки Jira и stage, переходы из Jira,
-                               префиксы комментариев
+    page.js … content.js       content script по блокам: страница MR, кнопки, stage, размер, списки, префиксы,
+                               подтверждение мержа, жизненный цикл (см. docs/architecture.md)
     content.css                стили кнопок
     options.html               фрагмент раздела настроек
     options.js                 списки правил (топики, Jira, stage) в настройках
@@ -888,6 +891,7 @@ features/
     options.html               фрагмент раздела настроек
   redirects/
     feature.js                 id, название, настройки по умолчанию (без content script)
+    background.js              контекстное меню и горячая клавиша «Переходов»
     options.html               фрагмент раздела настроек
     options.js                 список правил и проверка ссылки в настройках
   cookies/
@@ -902,10 +906,13 @@ options/
   options.html                 страница настроек: меню фич и разделы
   options.css
   options.js                   сборка разделов, блок «Сайты», загрузка и сохранение
+  list-editor.js               редактор списков правил (listEditor)
   backup.js                    раздел «Импорт и экспорт»: кнопки, превью, применение
 scripts/build.sh               zip для Chrome Web Store → dist/
 eslint.config.js               правила линтера
+tests/unit/                    модульные тесты (node:test), загрузчик файлов расширения — в support/
 tests/e2e/                     E2E-тесты (Playwright), фикстуры, фейковые GitLab и Jira — в support/
+docs/                          устройство кода и правила миграций настроек
 store/listing.md               тексты и ответы для Developer Dashboard (в пакет не входит)
 PRIVACY.md                     политика конфиденциальности
 ```
@@ -914,30 +921,31 @@ PRIVACY.md                     политика конфиденциальнос
 (content scripts одного расширения делят общий изолированный мир).
 
 Настройки хранятся ключами вида `<id фичи>.<настройка>`, например `mergeRequests.rules`.
-Настройки версии без фич (`template`, `rules`, …) переносятся под префикс автоматически
-при обновлении расширения.
+Старые настройки приводятся к текущей схеме миграциями — [docs/settings-migrations.md](docs/settings-migrations.md).
 
 ## Как добавить фичу
 
 1. `features/<slug>/feature.js` — `DevHelper.registerFeature({ id, slug, title, description, content, defaults })`;
    в `defaults` обязательно `enabled`. Если фича работает на страницах сайтов — `content`:
-   `paths` (пути страниц в формате match pattern, например `/*/-/merge_requests*`), `js` (сначала нужные
-   `common/*.js`, затем `feature.js` и `content.js`), `css`, подписи `sitesLabel` и `sitesPlaceholder`;
+   `paths` (пути страниц в формате match pattern, например `/*/-/merge_requests*`), `js` (нужные
+   `common/*.js`, затем `feature.js` и `content.js`; `core`, `text`, `storage` и `content` подключаются сами),
+   `css`, подписи `sitesLabel` и `sitesPlaceholder`;
    в `defaults` — `hosts: []`. Блок «Сайты» в настройках и регистрация скрипта появятся сами.
 2. `features/<slug>/options.html` — фрагмент раздела настроек. Поля с атрибутом
    `data-field="<настройка>"` (checkbox, input, textarea) загружаются и сохраняются сами.
 3. При необходимости `features/<slug>/options.js` — `registerFeature({ id, options: { init, load, collect } })`
-   для нестандартных полей (как списки правил у Merge requests).
-4. `features/<slug>/content.js` — логика на странице; настройки через
-   `DevHelper.storage.getFeature(id, defaults)` и `onFeatureChanged`, уважать `enabled`.
+   для нестандартных полей (как списки правил у Merge requests, `DevHelper.listEditor`).
+4. `features/<slug>/content.js` — логика на странице через `DevHelper.mountFeature`
+   ([docs/architecture.md](docs/architecture.md)), уважать `enabled`.
 5. Подключить:
    - в `options/options.html` — `feature.js` и `options.js` фичи;
-   - в `background.js` — `feature.js` в `importScripts` (нужен для регистрации content script,
-     переноса настроек и дефолтов).
+   - в `background.js` — `feature.js` в `importScripts` (нужен для регистрации content script и дефолтов);
+     фоновый код — в поле `background` описания фичи, файлы подключатся сами.
 6. Импорт и экспорт подхватят фичу сами — по `defaults`. Личные настройки (username и т. п.) — в `personal`,
    никогда не экспортируемые — в `exportExclude`. Переименовали настройку или поменяли её смысл —
-   поднять `settingsVersion` и добавить `migrate(settings, fromVersion)`, чтобы старые файлы импортировались.
+   новый шаг в `common/migrations.js` по правилам [docs/settings-migrations.md](docs/settings-migrations.md).
 7. Горячие клавиши — в `manifest.json` → `commands`; background пересылает во вкладку
-   `{ type: 'command', command }`, фича слушает свою команду.
+   `{ type: 'command', command }`, фича слушает свою команду. Команду, которую обрабатывает сам background
+   фичи, он забирает через `DevHelper.onCommand(command, handler)`.
 
 Работает и с gitlab.com, и с self-hosted GitLab — домен не зашит, адреса задаются в блоке «Сайты».

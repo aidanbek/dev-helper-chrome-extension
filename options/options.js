@@ -434,11 +434,7 @@
     document.getElementById('version').textContent = 'v' + chrome.runtime.getManifest().version;
 
     // Обычно перенос уже сделал background в onInstalled; повтор дешёвый и страхует гонку
-    try {
-      await DevHelper.storage.migrateLegacy(DevHelper.features);
-    } catch (e) {
-      DevHelper.log('не удалось перенести настройки:', e && e.message);
-    }
+    await DevHelper.migrations.ensure();
 
     for (const feature of DevHelper.features) {
       sections.push(await buildSection(feature));

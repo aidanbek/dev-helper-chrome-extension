@@ -5,6 +5,7 @@ importScripts(
   'common/text.js',
   'common/storage.js',
   'common/sites.js',
+  'common/migrations.js',
   'features/merge-requests/feature.js',
   'features/jira-issue/feature.js',
   'features/jira-release/feature.js',
@@ -71,12 +72,7 @@ async function hasAnySites() {
 }
 
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
-  // Настройки до разделения на фичи хранились без префикса — переносим при установке/обновлении.
-  try {
-    await DevHelper.storage.migrateLegacy(DevHelper.features);
-  } catch (e) {
-    DevHelper.log('не удалось перенести настройки:', e && e.message);
-  }
+  await DevHelper.migrations.ensure();
   await scheduleSync();
 
   // Без добавленного сайта ни одна фича не работает — сразу ведём в настройки, на импорт:
@@ -86,7 +82,7 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   }
 });
 
-chrome.runtime.onStartup.addListener(scheduleSync);
+chrome.runtime.onStartup.addListener(() => DevHelper.migrations.ensure().then(scheduleSync));
 
 // Доступ можно выдать и отозвать и в chrome://extensions, не только на странице настроек
 chrome.permissions.onAdded.addListener(scheduleSync);

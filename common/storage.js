@@ -84,21 +84,5 @@
     });
   }
 
-  // Настройки до разделения на фичи лежали без префикса — переносим один раз
-  async function migrateLegacy(features) {
-    for (const feature of features) {
-      const legacyKeys = feature.legacyKeys || [];
-      if (!legacyKeys.length) continue;
-
-      const items = await chrome.storage.sync.get(legacyKeys);
-      const found = Object.keys(items);
-      if (!found.length) continue;
-
-      await setFeature(feature.id, items);
-      await chrome.storage.sync.remove(found);
-      DevHelper.log('настройки перенесены в фичу', feature.id + ':', found.join(', '));
-    }
-  }
-
-  DevHelper.storage = { getFeature, setFeature, setFeatures, onFeatureChanged, migrateLegacy };
+  DevHelper.storage = { getFeature, setFeature, setFeatures, onFeatureChanged };
 })();

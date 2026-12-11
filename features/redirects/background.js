@@ -92,8 +92,9 @@
     else DevHelper.log('нет правила перехода для', tab.url);
   }
 
-  chrome.runtime.onInstalled.addListener(scheduleRedirectMenus);
-  chrome.runtime.onStartup.addListener(scheduleRedirectMenus);
+  const afterMigrations = () => DevHelper.migrations.ensure().then(scheduleRedirectMenus);
+  chrome.runtime.onInstalled.addListener(afterMigrations);
+  chrome.runtime.onStartup.addListener(afterMigrations);
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'sync') return;
