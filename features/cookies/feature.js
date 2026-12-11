@@ -12,6 +12,7 @@
       'остальные параметры остаются. Там же — правка значения, добавление и удаление cookie, ' +
       '«Удалить все cookie» сайта и «Очистить кэш» сайта.',
     // Только блок «Сайты» в настройках: скрипта на странице нет, таблица — в окне расширения
+    background: ['common/cookies.js', 'features/cookies/background.js'],
     content: {
       sitesLabel: 'Адрес сайта',
       sitesPlaceholder: 'stage.example.com'

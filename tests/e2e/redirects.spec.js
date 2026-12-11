@@ -1,6 +1,6 @@
 // Фича «Переходы»: background открывает ссылку по правилу.
 // Горячую клавишу и пункт контекстного меню Chrome из теста не нажать — вызываем те же обработчики background,
-// которые на них подписаны (openRedirectFromHotkey, openByRule), с настоящей вкладкой.
+// которые на них подписаны (DevHelper.redirectsBackground), с настоящей вкладкой.
 // Результат проверяем по вкладкам Chrome: вкладку, созданную расширением, Playwright подхватывает уже после
 // начала загрузки, и его перехват запросов на неё не действует — важен адрес и место вкладки, а не её содержимое.
 const { test, expect } = require('./support/fixtures');
@@ -31,8 +31,7 @@ function tabs(ext) {
 function hotkey(ext, pageUrl) {
   return ext.worker.evaluate(async (url) => {
     const [tab] = await chrome.tabs.query({ url });
-    // eslint-disable-next-line no-undef -- функция background.js
-    await openRedirectFromHotkey(tab);
+    await globalThis.DevHelper.redirectsBackground.openRedirectFromHotkey(tab);
   }, pageUrl);
 }
 
@@ -81,8 +80,7 @@ test('пункт меню на ссылке открывает переход п
   // Клик по пункту «В поиск» на ссылке на товар в каталоге
   await ext.worker.evaluate(async ({ pageUrl, linkUrl }) => {
     const [tab] = await chrome.tabs.query({ url: pageUrl });
-    // eslint-disable-next-line no-undef -- функция background.js
-    await openByRule(1, linkUrl, tab);
+    await globalThis.DevHelper.redirectsBackground.openByRule(1, linkUrl, tab);
   }, { pageUrl: CATALOG, linkUrl: 'https://stage.example.com/product/oil-filter' });
 
   await expectOpenedNextTo(ext, CATALOG, 'https://stage.example.com/search?q=oil-filter');

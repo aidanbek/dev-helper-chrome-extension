@@ -42,3 +42,14 @@ const { sync } = DevHelper.mountFeature({
 - `render` должен писать в DOM только при изменении, иначе мутация снова вызовет `render`.
 
 До загрузки настроек `render` ничего не вставляет: у выключенной фичи не мелькают кнопки.
+
+## Service worker
+
+`background.js` подключает общие файлы и `feature.js` всех фич, затем — файлы из поля `background` описаний фич
+(`background: ['common/redirects.js', 'features/redirects/background.js']`, без повторов). Фоновый файл фичи
+сам подписывается на события Chrome (`onInstalled`, `onStartup`, `storage.onChanged`, сообщения).
+
+Команды из `manifest.commands`: фича забирает свою через `DevHelper.onCommand(command, handler(tab))`,
+остальные background пересылает во вкладку сообщением `{ type: 'command', command }`.
+
+В корневом `background.js` остаются регистрация content scripts и пересылка команд.
