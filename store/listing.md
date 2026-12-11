@@ -119,6 +119,14 @@ Settings import and export — as a file, via the clipboard or from a URL: a bac
 Works only on sites you add in the settings: access is requested for each site separately.
 No data is collected: settings stay in your browser, pages are processed locally.
 
+### Что нового в 1.13.0 / What's new in 1.13.0
+
+RU:
+• Раздел «Jira» в настройках: адреса Jira, поле MR и правила меток — общие для «Задач Jira» и «Релизов Jira». Настройки переносятся сами.
+
+EN:
+• "Jira" settings section: Jira sites, the MR field and label rules are shared by "Jira issues" and "Jira releases". Existing settings move there automatically.
+
 ### Что нового в 1.12.1 / What's new in 1.12.1
 
 RU:
