@@ -26,6 +26,16 @@
         'common/telegram.js',
         'common/rules.js',
         'features/merge-requests/feature.js',
+        'features/merge-requests/page.js',
+        'features/merge-requests/review-button.js',
+        'features/merge-requests/jira-button.js',
+        'features/merge-requests/stage.js',
+        'features/merge-requests/conflicts.js',
+        'features/merge-requests/size.js',
+        'features/merge-requests/actions.js',
+        'features/merge-requests/list.js',
+        'features/merge-requests/comment-prefixes.js',
+        'features/merge-requests/merge-confirm.js',
         'features/merge-requests/content.js'
       ],
       css: ['features/merge-requests/content.css']
