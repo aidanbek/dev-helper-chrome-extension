@@ -164,3 +164,58 @@ test.describe('правила «Переходов»', () => {
     expect(await ext.getStorage(['redirects.rules'])).toEqual({ 'redirects.rules': [RULE] });
   });
 });
+
+test.describe('правила по проектам и префиксы Merge requests', () => {
+  test('показывает сохранённые, добавляет, удаляет и сохраняет без пустых', async ({ optionsPage, ext }) => {
+    await ext.setStorage({
+      'mergeRequests.rules': [{ project: 'group/api', url: 'https://t.me/c/1/2' }],
+      'mergeRequests.stageRules': [{ project: 'group', url: 'stage-2' }],
+      'mergeRequests.commentPrefixes': [{ name: 'blocking', color: '#dd2b0e' }, { name: 'nit', color: '' }]
+    });
+    await optionsPage.reload();
+    const section = await openSection(optionsPage, 'merge-requests');
+
+    const topics = section.locator('[data-rules="topics"] .row');
+    await expect(topics).toHaveCount(1);
+    await expect(topics.first().locator('.project')).toHaveValue('group/api');
+    await expect(topics.first().locator('.url')).toHaveValue('https://t.me/c/1/2');
+    await expect(section.locator('[data-rules="jira"] .row')).toHaveCount(1);
+    await expect(section.locator('[data-rules="jira"] .row .project')).toHaveValue('');
+    await expect(section.locator('[data-rules="stage"] .row .url')).toHaveAttribute('type', 'text');
+
+    await section.locator('[data-add-rule="topics"]').click();
+    await topics.nth(1).locator('.project').fill(' group/web ');
+    await topics.nth(1).locator('.url').fill('https://t.me/c/1/3');
+    await section.locator('[data-add-rule="topics"]').click();
+    await expect(topics).toHaveCount(3);
+    await section.locator('[data-rules="jira"] .row .project').fill('group');
+    await section.locator('[data-rules="stage"] .row').getByTitle('Удалить правило').click();
+    await expect(section.locator('[data-rules="stage"] .row')).toHaveCount(0);
+
+    const prefixes = section.locator('[data-prefixes] .prefix-row');
+    await expect(prefixes).toHaveCount(2);
+    await expect(prefixes.first().locator('.prefix-preview')).toHaveText('blocking');
+    await expect(prefixes.first().locator('.prefix-colored')).toBeChecked();
+    await expect(prefixes.nth(1).locator('.prefix-color')).toBeDisabled();
+    await prefixes.nth(1).locator('.prefix-name').fill('nit:');
+    await expect(prefixes.nth(1).locator('.prefix-preview')).toHaveText('nit');
+    await section.locator('[data-add-prefix]').click();
+    await prefixes.nth(2).locator('.prefix-name').fill('question');
+    await prefixes.nth(2).locator('.prefix-colored').check();
+    await expect(prefixes.nth(2).locator('.prefix-color')).toBeEnabled();
+    await prefixes.first().getByTitle('Удалить префикс').click();
+
+    await optionsPage.locator('#save').click();
+    await expect(optionsPage.locator('#status')).toHaveText('Сохранено');
+    expect(await ext.getStorage(['mergeRequests.rules', 'mergeRequests.jiraRules', 'mergeRequests.stageRules', 'mergeRequests.commentPrefixes']))
+      .toEqual({
+        'mergeRequests.rules': [
+          { project: 'group/api', url: 'https://t.me/c/1/2' },
+          { project: 'group/web', url: 'https://t.me/c/1/3' }
+        ],
+        'mergeRequests.jiraRules': [],
+        'mergeRequests.stageRules': [],
+        'mergeRequests.commentPrefixes': [{ name: 'nit', color: '' }, { name: 'question', color: '#1f75cb' }]
+      });
+  });
+});

@@ -75,3 +75,31 @@ Content script фичи разбит по блокам, общее — в про
 Файлы подключаются в этом порядке. Каждый в конце публикует свои функции и константы через
 `Object.assign(MR, { … })`; чужие вызывает как `MR.имя()` — во время работы, а не при загрузке файла.
 Общее изменяемое состояние (`settings`, `enabled`, `myUsernames`, …) живёт прямо в `MR`.
+
+## Списки на странице настроек
+
+`DevHelper.listEditor(container, options)` (`options/list-editor.js`) — строки из полей и кнопки «✕»:
+
+```js
+const editor = DevHelper.listEditor(root.querySelector('[data-rules="topics"]'), {
+  columns: [
+    { key: 'project', placeholder: 'group/project' },
+    { key: 'url', type: 'url', spellcheck: false, className: 'url' },
+    { key: 'color', render: (column, value) => ({ nodes: [/* элементы */], read: () => value }) }
+  ],
+  rowClass: 'row',
+  removeTitle: 'Удалить правило',
+  keep: (item) => item.project && item.url,
+  onRow: (cells, row) => {},
+  onChange: () => {}
+});
+editor.set(items);
+editor.add();
+editor.values();
+```
+
+- колонка по умолчанию — `<input>` с классом `className` (или `key`), значение читается с `trim`;
+- `render(column, value)` — своя ячейка: `{ nodes, read }` и любые поля для `onRow`;
+- `set` пустым списком оставляет одну пустую строку;
+- `values` отбрасывает строки, не прошедшие `keep`;
+- `onRow` вызывается при создании строки и на `input` / `change` в ней, `onChange` — на `input` и удаление строки.
