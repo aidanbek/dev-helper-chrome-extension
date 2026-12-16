@@ -16,7 +16,7 @@
   // Строка не подходит под фильтр — атрибут, а не класс, по той же причине
   const HIDDEN_ATTR = 'data-dhj-hidden';
   const OWN_SELECTOR = '.' + BLOCK_CLASS + ', .' + BAR_CLASS;
-  const { NO_LABELS, NO_REQUIRED, isRequired, parseRequired, parseTypes, isExemptType, setHidden } = DevHelper.labelFilter;
+  const { NO_LABELS, NO_REQUIRED, isRequired, parseTypes, isExemptType, setHidden } = DevHelper.labelFilter;
 
   const TABLE = 'table, [role="table"], [role="grid"], [role="treegrid"]';
   const ROW = 'tr, [role="row"]';
@@ -42,9 +42,8 @@
   let page = null;
   const filter = DevHelper.labelFilter.create(() => sync());
 
-  // Через запятую или пробел, без учёта регистра — как в «Релизах Jira»
   function requiredLabels() {
-    return parseRequired(requiredValue);
+    return DevHelper.mrLabels.projectLabels(DevHelper.mrLabels.parseRules(rulesValue));
   }
 
   function isExempt(key) {
@@ -279,7 +278,7 @@
   // ---------- жизненный цикл ----------
 
   let settings = null;
-  let requiredValue = '';
+  let rulesValue = [];
   let exemptValue = '';
 
   function active() {
@@ -294,7 +293,7 @@
       settings = values;
     },
     onUse(id, values) {
-      requiredValue = values.requiredLabels;
+      rulesValue = values.mrLabelRules;
       exemptValue = values.exemptTypes;
     },
     render() {

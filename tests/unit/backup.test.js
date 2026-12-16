@@ -126,12 +126,21 @@ test('plan: файл до группы «Jira» — сайты и общие н�
   const { DevHelper } = setup();
   const planned = await DevHelper.backup.plan(file({
     jiraIssue: { version: 1, settings: { hosts: ['a.example.com'], mrField: 'MR link', tgChat: 'bot' } },
-    jiraRelease: { version: 1, settings: { hosts: ['b.example.com'], requiredLabels: 'back', rowLabels: false } }
+    jiraRelease: { version: 1, settings: { hosts: ['b.example.com'], excludedLabels: 'docs', rowLabels: false } }
   }, { schema: 2 }));
   const byId = Object.fromEntries(planned.features.map((item) => [item.feature.id, item]));
-  assert.deepEqual(plain(byId.jira.values), { hosts: ['a.example.com', 'b.example.com'], mrField: 'MR link', requiredLabels: 'back' });
+  assert.deepEqual(plain(byId.jira.values), { hosts: ['a.example.com', 'b.example.com'], mrField: 'MR link', excludedLabels: 'docs' });
   assert.deepEqual(plain(byId.jiraIssue.values), { tgChat: 'bot' });
   assert.deepEqual(plain(byId.jiraRelease.values), { rowLabels: false });
   assert.deepEqual(plain(byId.jiraIssue.skipped), []);
   assert.deepEqual(plain(byId.jiraRelease.skipped), []);
+});
+
+test('plan: обязательные метки из старого файла не импортируются', async () => {
+  const { DevHelper } = setup();
+  const planned = await DevHelper.backup.plan(file({
+    jira: { version: 1, settings: { requiredLabels: 'back', excludedLabels: 'docs' } }
+  }, { schema: 4 }));
+  assert.deepEqual(plain(planned.features[0].values), { excludedLabels: 'docs' });
+  assert.deepEqual(plain(planned.features[0].skipped), []);
 });

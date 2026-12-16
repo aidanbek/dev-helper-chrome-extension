@@ -39,16 +39,17 @@ test('сайты и общие настройки Jira переезжают в �
   await ext.setStorage({
     'jiraIssue.hosts': ['jira.example.com'],
     'jiraRelease.mrField': 'MR link',
-    'jiraRelease.requiredLabels': 'back, front'
+    'jiraRelease.requiredLabels': 'back, front',
+    'jiraRelease.excludedLabels': 'docs'
   });
 
   await optionsPage.reload();
-  await expect.poll(() => ext.getStorage(['jira.hosts', 'jira.mrField', 'jira.requiredLabels'])).toEqual({
+  await expect.poll(() => ext.getStorage(['jira.hosts', 'jira.mrField', 'jira.excludedLabels'])).toEqual({
     'jira.hosts': ['jira.example.com'],
     'jira.mrField': 'MR link',
-    'jira.requiredLabels': 'back, front'
+    'jira.excludedLabels': 'docs'
   });
-  expect(await ext.getStorage(['jiraIssue.hosts', 'jiraRelease.mrField', 'jiraRelease.requiredLabels'])).toEqual({});
+  expect(await ext.getStorage(['jiraIssue.hosts', 'jiraRelease.mrField', 'jiraRelease.requiredLabels', 'jira.requiredLabels'])).toEqual({});
 
   await expect.poll(async () => (await ext.registeredScripts()).map((s) => s.id))
     .toEqual(expect.arrayContaining(['feature-jiraIssue', 'feature-jiraRelease']));

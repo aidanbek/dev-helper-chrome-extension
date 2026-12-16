@@ -121,6 +121,11 @@ test.describe('метки в строке при наведении', () => {
   }
 });
 
+const REQUIRED_RULES = [
+  { project: 'shop/back', label: 'back', area: '' },
+  { project: 'shop/front', label: 'front', area: '' }
+];
+
 test.describe('метки не для релиза', () => {
   const RELEASE_ISSUES = [
     { key: 'PRJ-1', summary: 'Fix login form', status: 'Done', labels: ['back'] },
@@ -128,7 +133,7 @@ test.describe('метки не для релиза', () => {
     { key: 'PRJ-3', summary: 'Update cart docs', status: 'Done', labels: ['front', 'docs'] },
     { key: 'PRJ-4', summary: 'Update price import', status: 'Done', labels: [] }
   ];
-  const SETTINGS = { requiredLabels: 'back, front', excludedLabels: 'autotest, docs' };
+  const SETTINGS = { mrLabelRules: REQUIRED_RULES, excludedLabels: 'autotest, docs' };
   const BADGE = '.dhr-row-release';
   const ALERT = '.dhr-release-alert';
   const NO_RELEASE_CHIP = BAR + ' .dhl-chips [data-label=" no-release"]';
@@ -180,7 +185,7 @@ test.describe('метки не для релиза', () => {
   });
 
   test('без настройки отметок нет, включение — без перезагрузки', async ({ context, page, ext }) => {
-    await openRelease(context, page, ext, { requiredLabels: 'back, front' }, RELEASE_ISSUES);
+    await openRelease(context, page, ext, { mrLabelRules: REQUIRED_RULES }, RELEASE_ISSUES);
 
     await expect(page.locator(NO_REQUIRED_CHIP)).toHaveText('без обязательных меток · 2');
     await expect(page.locator(BADGE)).toHaveCount(0);
@@ -201,7 +206,7 @@ test.describe('типы задач без обязательных меток', 
     { key: 'PRJ-3', summary: 'Update price import', status: 'Done', labels: [], type: 'Task' },
     { key: 'PRJ-4', summary: 'Cart docs', status: 'Done', labels: ['back', 'docs'], type: 'Sub-task' }
   ];
-  const SETTINGS = { requiredLabels: 'back, front', excludedLabels: 'docs', exemptTypes: 'epic, Sub-task' };
+  const SETTINGS = { mrLabelRules: REQUIRED_RULES, excludedLabels: 'docs', exemptTypes: 'epic, Sub-task' };
   const NO_REQUIRED_CHIP = BAR + ' .dhl-chips [data-label=" no-required"]';
   const BADGE = '.dhr-row-release';
 
@@ -225,7 +230,7 @@ test.describe('типы задач без обязательных меток', 
   });
 
   test('без настройки типов — как раньше, включение без перезагрузки', async ({ context, page, ext }) => {
-    await openRelease(context, page, ext, { requiredLabels: 'back, front' }, TYPED_ISSUES);
+    await openRelease(context, page, ext, { mrLabelRules: REQUIRED_RULES }, TYPED_ISSUES);
 
     await expect(page.locator(NO_REQUIRED_CHIP)).toHaveText('без обязательных меток · 3');
 

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { load, plain } = require('./support/load');
 
 const { DevHelper } = load(['common/mr-links.js', 'common/mr-labels.js']);
-const { parseRules, ruleFor, check } = DevHelper.mrLabels;
+const { parseRules, projectLabels, ruleFor, check } = DevHelper.mrLabels;
 
 const GITLAB = 'https://gitlab.example.com/';
 const BACK = GITLAB + 'shop/backend/-/merge_requests/12';
@@ -32,6 +32,11 @@ test('parseRules: без регистра и слешей, пустые прав
     { project: 'shop/web', label: 'web', area: '' }
   ]);
   assert.deepEqual(plain(parseRules(undefined)), []);
+});
+
+test('projectLabels: метки проектов без повторов и без областей', () => {
+  assert.deepEqual(plain(projectLabels(RULES)), ['backend-app', 'web', 'site', 'payment']);
+  assert.deepEqual(plain(projectLabels([])), []);
 });
 
 test('ruleFor: по сегментам с начала пути, выигрывает самое длинное правило', () => {

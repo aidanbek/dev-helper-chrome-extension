@@ -20,6 +20,10 @@
       .filter((rule) => rule.project && rule.label);
   }
 
+  function projectLabels(rules) {
+    return unique(rules.map((rule) => rule.label));
+  }
+
   function ruleFor(rules, project) {
     const path = normalizeProject(project);
     if (!path) return null;
@@ -40,7 +44,7 @@
     if (!rules.length) return result;
 
     const own = new Set((labels || []).map(normalize));
-    const projectLabels = new Set(rules.map((rule) => rule.label));
+    const knownLabels = new Set(projectLabels(rules));
     const matched = (urls || []).map((url) => ({
       ref: DevHelper.mrLinks.ref(url),
       rule: ruleFor(rules, DevHelper.mrLinks.project(url))
@@ -60,7 +64,7 @@
     const mrProjects = unique(known.map((mr) => mr.rule.label));
     if (mrProjects.length > 1) result.mrProjects = mrProjects;
 
-    const labelProjects = Array.from(own).filter((label) => projectLabels.has(label));
+    const labelProjects = Array.from(own).filter((label) => knownLabels.has(label));
     if (labelProjects.length > 1) result.labelProjects = labelProjects;
 
     if (matched.length && known.length === matched.length) {
@@ -71,5 +75,5 @@
     return result;
   }
 
-  DevHelper.mrLabels = { parseRules, ruleFor, check };
+  DevHelper.mrLabels = { parseRules, projectLabels, ruleFor, check };
 })();

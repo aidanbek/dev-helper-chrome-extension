@@ -198,9 +198,8 @@
     return el;
   }
 
-  // Обязательные метки из настроек: через запятую или пробел, без учёта регистра
   function requiredLabels() {
-    return parseRequired(shared && shared.requiredLabels);
+    return DevHelper.mrLabels.projectLabels(mrRules());
   }
 
   function excludedLabels() {

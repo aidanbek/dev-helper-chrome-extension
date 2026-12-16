@@ -10,6 +10,8 @@
   const JIRA_FEATURES = ['jiraIssue', 'jiraRelease'];
   const JIRA_MR_FIELD = 'Merge Request';
   const JIRA_LABEL_KEYS = ['requiredLabels', 'excludedLabels', 'exemptTypes'];
+  const JIRA_REQUIRED_KEY = 'jira.requiredLabels';
+  const JIRA_RULES_KEY = 'jira.mrLabelRules';
 
   function jiraMrField(items) {
     const values = JIRA_FEATURES.map((id) => items[id + '.mrField']).filter((value) => typeof value === 'string');
@@ -61,6 +63,19 @@
     4(items) {
       for (const id of JIRA_FEATURES) ['hosts', 'mrField'].forEach((name) => delete items[id + '.' + name]);
       JIRA_LABEL_KEYS.forEach((name) => delete items['jiraRelease.' + name]);
+      return items;
+    },
+
+    5(items) {
+      if (!(JIRA_REQUIRED_KEY in items)) return items;
+      const rules = Array.isArray(items[JIRA_RULES_KEY]) ? items[JIRA_RULES_KEY] : [];
+      const covered = new Set(rules.map((rule) => DevHelper.normalize(rule && rule.label)));
+      const lost = DevHelper.splitList(items[JIRA_REQUIRED_KEY], { map: DevHelper.normalize })
+        .filter((label) => !covered.has(label));
+      if (lost.length) {
+        DevHelper.log('обязательные метки теперь — метки проектов MR; без правила остались:', lost.join(', '));
+      }
+      delete items[JIRA_REQUIRED_KEY];
       return items;
     }
   };

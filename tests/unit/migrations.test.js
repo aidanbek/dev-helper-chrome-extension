@@ -163,18 +163,19 @@ test('4: старые ключи Jira удаляются, остальное н�
   assert.deepEqual(plain(DevHelper.migrations.STEPS[4]({ ...result })), result);
 });
 
-test('run: со схемы 2 — шаг 3 переносит в «Jira», шаг 4 удаляет старые ключи', async () => {
+test('run: со схемы 2 — шаг 3 переносит в «Jira», шаг 4 удаляет старые ключи, шаг 5 — обязательные метки', async () => {
   const { DevHelper, data } = setup({ ...JIRA_BEFORE, hotkey: false });
   const result = plain(await DevHelper.migrations.run());
   assert.equal(result.from, 2);
   assert.deepEqual(result.removed.sort(), JIRA_LEGACY_KEYS.slice().sort());
   assert.equal(data.get('hotkey'), false);
   assert.deepEqual(data.get('jira.hosts'), ['a.example.com', 'b.example.com', 'c.example.com']);
-  assert.equal(data.get('jira.requiredLabels'), 'back, front');
+  assert.equal(data.get('jira.excludedLabels'), 'docs');
+  assert.equal(data.has('jira.requiredLabels'), false);
   JIRA_LEGACY_KEYS.forEach((key) => assert.equal(data.has(key), false, key));
 });
 
-test('run: со схемы 3 — только шаг 4', async () => {
+test('run: со схемы 3 — шаг 4 удаляет старые ключи, шаг 5 ничего не меняет', async () => {
   const { DevHelper, data } = setup({ ...JIRA_BEFORE, 'meta.schema': 3, 'jira.hosts': ['z.example.com'] });
   const result = plain(await DevHelper.migrations.run());
   assert.equal(result.from, 3);
@@ -182,4 +183,38 @@ test('run: со схемы 3 — только шаг 4', async () => {
   assert.deepEqual(result.removed.sort(), JIRA_LEGACY_KEYS.slice().sort());
   assert.deepEqual(data.get('jira.hosts'), ['z.example.com']);
   assert.equal(data.get('jiraIssue.tgChat'), 'bot');
+});
+
+const RULES = [{ project: 'g/main-backend', label: 'main-backend', area: 'backend' }, { project: 'g/web', label: 'Web', area: '' }];
+
+test('5: обязательные метки удаляются, метки без правила — в лог', () => {
+  const { DevHelper } = setup();
+  const logged = [];
+  DevHelper.log = (...args) => logged.push(args);
+  const items = { 'jira.requiredLabels': 'main-backend, web mobile', 'jira.mrLabelRules': RULES, 'jira.excludedLabels': 'docs' };
+  const result = plain(DevHelper.migrations.STEPS[5]({ ...items }));
+  assert.deepEqual(result, { 'jira.mrLabelRules': RULES, 'jira.excludedLabels': 'docs' });
+  assert.equal(logged.length, 1);
+  assert.equal(logged[0][1], 'mobile');
+  assert.deepEqual(plain(DevHelper.migrations.STEPS[5]({ ...result })), result);
+  assert.equal(logged.length, 1);
+});
+
+test('5: все обязательные метки есть в правилах — без записи в лог', () => {
+  const { DevHelper } = setup();
+  const logged = [];
+  DevHelper.log = (...args) => logged.push(args);
+  const result = plain(DevHelper.migrations.STEPS[5]({ 'jira.requiredLabels': 'web', 'jira.mrLabelRules': RULES }));
+  assert.deepEqual(result, { 'jira.mrLabelRules': RULES });
+  assert.deepEqual(logged, []);
+});
+
+test('run: со схемы 4 — шаг 5 удаляет обязательные метки', async () => {
+  const { DevHelper, data } = setup({ 'meta.schema': 4, 'jira.requiredLabels': 'web', 'jira.mrLabelRules': RULES });
+  const result = plain(await DevHelper.migrations.run());
+  assert.equal(result.from, 4);
+  assert.deepEqual(result.removed, ['jira.requiredLabels']);
+  assert.equal(data.has('jira.requiredLabels'), false);
+  assert.deepEqual(data.get('jira.mrLabelRules'), RULES);
+  assert.equal(data.get('meta.schema'), 5);
 });

@@ -153,10 +153,12 @@ test.describe('метки проектов MR', () => {
     { project: 'shop/web/main-site', label: 'main-site', area: 'frontend' }
   ];
 
-  test('нет метки проекта и области — строки с MR', async ({ context, page, ext }) => {
+  test('нет метки проекта и области — строки с MR, метки проектов обязательны', async ({ context, page, ext }) => {
     await openIssue(context, page, ext, { settings: { mrLabelRules: RULES }, mrs: [BACK_MR, BACK_MR_2], labels: ['back'] });
 
+    await expect(page.locator(WARNING)).toHaveCount(1);
     await expect(page.locator(LINE)).toHaveText([
+      '⚠ Нет обязательной метки',
       '⚠ Нет метки «main-backend» для MR shop/main-backend!12, shop/main-backend!14',
       '⚠ Нет метки «backend» для MR shop/main-backend!12, shop/main-backend!14'
     ]);
@@ -196,23 +198,9 @@ test.describe('метки проектов MR', () => {
     await expect(page.locator(LINE).last()).toHaveAttribute('data-kind', 'hint');
   });
 
-  test('вместе с предупреждением об обязательной метке — в одном блоке', async ({ context, page, ext }) => {
-    await openIssue(context, page, ext, {
-      settings: { mrLabelRules: RULES, requiredLabels: 'main-backend, main-site' },
-      mrs: [BACK_MR],
-      labels: ['back']
-    });
-    await expect(page.locator(WARNING)).toHaveCount(1);
-    await expect(page.locator(LINE)).toHaveText([
-      '⚠ Нет обязательной метки',
-      '⚠ Нет метки «main-backend» для MR shop/main-backend!12',
-      '⚠ Нет метки «backend» для MR shop/main-backend!12'
-    ]);
-  });
-
   test('MR из проекта без правила, без правил или выключено — проверки нет', async ({ context, page, ext }) => {
     await openIssue(context, page, ext, {
-      settings: { mrLabelRules: [{ project: 'shop/other', label: 'other' }] },
+      settings: { mrLabelRules: [{ project: 'shop/other', label: 'other' }], labelsWarning: false },
       mrs: [BACK_MR],
       labels: ['back']
     });
@@ -240,6 +228,6 @@ test.describe('метки проектов MR', () => {
     await expect(page.locator(WARNING)).toHaveCount(0);
 
     await ext.setStorage({ 'jiraIssue.labelsProjects': 'PRJ' });
-    await expect(page.locator(LINE)).toHaveCount(2);
+    await expect(page.locator(LINE)).toHaveCount(3);
   });
 });

@@ -217,8 +217,12 @@
     return !!(settings || feature.defaults).labelsWarning && projectApplies(anchor);
   }
 
+  function requiredLabels() {
+    return DevHelper.mrLabels.projectLabels(DevHelper.mrLabels.parseRules(mrRulesValue));
+  }
+
   function activeRequired(anchor) {
-    return warningApplies(anchor) && !exemptState(anchor) ? parseRequired(requiredValue) : [];
+    return warningApplies(anchor) && !exemptState(anchor) ? requiredLabels() : [];
   }
 
   // Поля нет на странице (свёрнуто в «More fields») — метки неизвестны, зря не предупреждаем
@@ -226,7 +230,7 @@
     if (!warningApplies(anchor)) return null;
     const exempt = exemptState(anchor);
     if (exempt === 'loading') return null;
-    const required = exempt ? [] : parseRequired(requiredValue);
+    const required = exempt ? [] : requiredLabels();
     const excluded = parseRequired(excludedValue);
     if (!required.length && !excluded.length) return null;
     const labels = labelsOf(anchor, (settings || feature.defaults).labelsField || feature.defaults.labelsField);
@@ -516,7 +520,6 @@
 
   // До загрузки настроек ничего не вставляем — иначе у выключенной фичи мелькнёт кнопка
   let settings = null;
-  let requiredValue = '';
   let excludedValue = '';
   let exemptValue = '';
   let mrFieldValue = '';
@@ -537,7 +540,6 @@
       settings = values;
     },
     onUse(id, values) {
-      requiredValue = values.requiredLabels;
       excludedValue = values.excludedLabels;
       exemptValue = values.exemptTypes;
       mrFieldValue = values.mrField;

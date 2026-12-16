@@ -32,7 +32,7 @@ Background регистрирует content script фичи только на х
 ```js
 const { sync } = DevHelper.mountFeature({
   feature,
-  use: { jiraRelease: { requiredLabels: '' } },
+  use: { jira: { excludedLabels: '' } },
   onSettings(settings, changes, initial) {},
   onUse(featureId, values, changes, initial) {},
   render() {}
