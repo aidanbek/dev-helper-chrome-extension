@@ -56,6 +56,12 @@
         JIRA_LABEL_KEYS.forEach((name) => delete items['jiraRelease.' + name]);
       }
       return items;
+    },
+
+    4(items) {
+      for (const id of JIRA_FEATURES) ['hosts', 'mrField'].forEach((name) => delete items[id + '.' + name]);
+      JIRA_LABEL_KEYS.forEach((name) => delete items['jiraRelease.' + name]);
+      return items;
     }
   };
 

@@ -48,7 +48,7 @@ test('сайты и общие настройки Jira переезжают в �
     'jira.mrField': 'MR link',
     'jira.requiredLabels': 'back, front'
   });
-  expect(await ext.getStorage(['jiraIssue.hosts'])).toEqual({ 'jiraIssue.hosts': ['jira.example.com'] });
+  expect(await ext.getStorage(['jiraIssue.hosts', 'jiraRelease.mrField', 'jiraRelease.requiredLabels'])).toEqual({});
 
   await expect.poll(async () => (await ext.registeredScripts()).map((s) => s.id))
     .toEqual(expect.arrayContaining(['feature-jiraIssue', 'feature-jiraRelease']));

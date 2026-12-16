@@ -137,12 +137,49 @@ test('3: в файле старые ключи удаляются сразу', (
   assert.deepEqual(Object.keys(result).filter((key) => !key.startsWith('jira.')), ['jiraIssue.tgChat']);
 });
 
-test('run: со схемы 2 — только шаг 3', async () => {
+const JIRA_LEGACY_KEYS = [
+  'jiraIssue.hosts',
+  'jiraRelease.hosts',
+  'jiraIssue.mrField',
+  'jiraRelease.mrField',
+  'jiraRelease.requiredLabels',
+  'jiraRelease.excludedLabels',
+  'jiraRelease.exemptTypes'
+];
+
+test('4: старые ключи Jira удаляются, остальное не трогается', () => {
+  const { DevHelper } = setup();
+  const result = plain(DevHelper.migrations.STEPS[4]({
+    ...JIRA_BEFORE,
+    'jira.hosts': ['a.example.com'],
+    'jiraRelease.rowLabels': false
+  }));
+  assert.deepEqual(result, {
+    'meta.schema': 2,
+    'jiraIssue.tgChat': 'bot',
+    'jira.hosts': ['a.example.com'],
+    'jiraRelease.rowLabels': false
+  });
+  assert.deepEqual(plain(DevHelper.migrations.STEPS[4]({ ...result })), result);
+});
+
+test('run: со схемы 2 — шаг 3 переносит в «Jira», шаг 4 удаляет старые ключи', async () => {
   const { DevHelper, data } = setup({ ...JIRA_BEFORE, hotkey: false });
   const result = plain(await DevHelper.migrations.run());
   assert.equal(result.from, 2);
-  assert.deepEqual(result.removed, []);
+  assert.deepEqual(result.removed.sort(), JIRA_LEGACY_KEYS.slice().sort());
   assert.equal(data.get('hotkey'), false);
   assert.deepEqual(data.get('jira.hosts'), ['a.example.com', 'b.example.com', 'c.example.com']);
-  assert.deepEqual(data.get('jiraIssue.hosts'), ['a.example.com', 'b.example.com']);
+  assert.equal(data.get('jira.requiredLabels'), 'back, front');
+  JIRA_LEGACY_KEYS.forEach((key) => assert.equal(data.has(key), false, key));
+});
+
+test('run: со схемы 3 — только шаг 4', async () => {
+  const { DevHelper, data } = setup({ ...JIRA_BEFORE, 'meta.schema': 3, 'jira.hosts': ['z.example.com'] });
+  const result = plain(await DevHelper.migrations.run());
+  assert.equal(result.from, 3);
+  assert.deepEqual(result.changed, []);
+  assert.deepEqual(result.removed.sort(), JIRA_LEGACY_KEYS.slice().sort());
+  assert.deepEqual(data.get('jira.hosts'), ['z.example.com']);
+  assert.equal(data.get('jiraIssue.tgChat'), 'bot');
 });

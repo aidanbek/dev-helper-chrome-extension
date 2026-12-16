@@ -42,3 +42,4 @@ Content scripts и окно расширения миграции не запу�
 |---|---|---|
 | 2 | 1.12.1 | ключи без префикса (`template`, `rules`, …) — под `mergeRequests.`; строка `mergeRequests.commentPrefixes` — список `{ name, color: '' }` |
 | 3 | 1.13.0 | группа `jira`: `hosts` обеих фич Jira — объединением, `mrField` — не по умолчанию (конфликт — из `jiraIssue`), `requiredLabels`, `excludedLabels`, `exemptTypes` — из `jiraRelease`; в storage старые ключи остаются, в файле удаляются |
+| 4 | 1.14.0 | удаляет старые ключи Jira, оставленные шагом 3: `jiraIssue.hosts`, `jiraIssue.mrField`, `jiraRelease.hosts`, `jiraRelease.mrField`, `jiraRelease.requiredLabels`, `jiraRelease.excludedLabels`, `jiraRelease.exemptTypes` |
