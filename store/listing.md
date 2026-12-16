@@ -119,6 +119,16 @@ Settings import and export — as a file, via the clipboard or from a URL: a bac
 Works only on sites you add in the settings: access is requested for each site separately.
 No data is collected: settings stay in your browser, pages are processed locally.
 
+### Что нового в 1.14.0 / What's new in 1.14.0
+
+RU:
+• Метки проектов MR: правила «проект GitLab → метка проекта и области». В задаче — предупреждение, если метки не сходятся с MR, в релизе — недостающие метки и чип «несоответствие меток».
+• Обязательные метки теперь — метки проектов из этих правил; отдельная настройка «Обязательные метки» удалена. После обновления задайте правила.
+
+EN:
+• MR project labels: "GitLab project → project label and area label" rules. The issue shows a warning when labels don't match its MRs; the release shows missing labels and a "label mismatch" chip.
+• Required labels are now the project labels from these rules; the separate "Required labels" setting is removed. Set up the rules after updating.
+
 ### Что нового в 1.13.0 / What's new in 1.13.0
 
 RU:
