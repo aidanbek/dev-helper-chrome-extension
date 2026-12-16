@@ -147,3 +147,19 @@ tr[data-dhr-ticked] > :first-child > :not(.dhr-row-check) {
 .dhr-release-alert:hover {
   background: var(--ds-background-danger-hovered, #ffd5d2);
 }
+
+.dhr-label-missing {
+  padding: 0 6px;
+  border: var(--ds-border-width, 1px) dashed var(--ds-border-warning, #e56910);
+  border-radius: var(--ds-border-radius, 3px);
+  color: var(--ds-text-warning, #a54800);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.dhl-label.dhr-label-extra {
+  outline: var(--ds-border-width, 1px) dashed var(--ds-border, #091e4224);
+  outline-offset: -1px;
+}

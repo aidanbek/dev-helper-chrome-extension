@@ -227,6 +227,7 @@ div[data-check-result].error { color: #dd2b0e; }
 .row input.title { flex: 0 0 20%; }
 .row input.project { flex: 0 0 34%; }
 .row input.url { flex: 1; }
+.row input.mr-label, .row input.mr-area { flex: 1; }
 
 /* Префиксы комментариев MR: имя, «цвет», выбор цвета, превью кнопки в стиле GitLab */
 .prefix-row { align-items: center; }

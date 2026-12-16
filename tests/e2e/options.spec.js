@@ -237,6 +237,38 @@ test.describe('раздел «Jira»', () => {
       .toEqual({ 'jira.mrField': 'MR link' });
   });
 
+  test('правила меток проектов MR: показывает сохранённые, добавляет, удаляет, пустые не сохраняет', async ({ optionsPage, ext }) => {
+    await ext.setStorage({
+      'jira.mrLabelRules': [
+        { project: 'shop/backend', label: 'back', area: 'backend' },
+        { project: 'shop/old', label: 'old', area: '' }
+      ]
+    });
+    await optionsPage.reload();
+    const section = await openSection(optionsPage, 'jira');
+    const rows = section.locator('[data-mr-label-rules] .row');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first().locator('.project')).toHaveValue('shop/backend');
+    await expect(rows.first().locator('.mr-label')).toHaveValue('back');
+    await expect(rows.first().locator('.mr-area')).toHaveValue('backend');
+
+    await rows.nth(1).locator('.remove').click();
+    await section.locator('[data-add-mr-label-rule]').click();
+    await rows.nth(1).locator('.project').fill('shop/web');
+    await rows.nth(1).locator('.mr-label').fill('front');
+    await section.locator('[data-add-mr-label-rule]').click();
+    await rows.nth(2).locator('.project').fill('shop/no-label');
+    await optionsPage.locator('#save').click();
+    await expect(optionsPage.locator('#status')).toHaveText('Сохранено');
+
+    expect(await ext.getStorage(['jira.mrLabelRules'])).toEqual({
+      'jira.mrLabelRules': [
+        { project: 'shop/backend', label: 'back', area: 'backend' },
+        { project: 'shop/web', label: 'front', area: '' }
+      ]
+    });
+  });
+
   test('сайт из раздела «Jira» регистрирует скрипты обеих фич', async ({ ext }) => {
     await ext.setStorage({ 'jira.hosts': ['jira.example.com'] });
     await expect.poll(async () => (await ext.registeredScripts()).map((s) => s.id).sort())

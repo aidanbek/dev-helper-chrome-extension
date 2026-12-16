@@ -66,6 +66,12 @@
   font-weight: 600;
 }
 
+.dhl-chip.dhl-mismatch:not(.dhl-selected):not(.dhl-excluded) {
+  border-color: var(--ds-border-warning, #e56910);
+  color: var(--ds-text-warning, #a54800);
+  font-weight: 600;
+}
+
 /* Исключённая метка (Shift+клик) — задачи с ней скрыты */
 .dhl-chip.dhl-excluded {
   border-color: var(--ds-border-danger, #e2483d);

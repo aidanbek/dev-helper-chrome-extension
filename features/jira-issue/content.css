@@ -81,6 +81,21 @@
   color: var(--ds-text-danger, #ae2e24);
 }
 
+.dhj-labels-warning[data-kind="hint"] {
+  border-color: var(--ds-border, #091e4224);
+  background: var(--ds-background-neutral-subtle, #f7f8f9);
+  color: var(--ds-text-subtle, #44546f);
+}
+
+.dhj-labels-warning-line[data-kind="hint"] {
+  color: var(--ds-text-subtle, #44546f);
+  font-weight: 400;
+}
+
+.dhj-labels-warning-line + .dhj-labels-warning-line {
+  margin-top: 4px;
+}
+
 /* Обязательная метка в выпадающем списке поля Labels. Подпись, а не фон и тень: ими Jira показывает наведение и фокус */
 [data-dhj-required-option] {
   font-weight: 600;

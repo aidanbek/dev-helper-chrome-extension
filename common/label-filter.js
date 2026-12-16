@@ -11,6 +11,7 @@
   const NO_LABELS = ' none';
   const NO_REQUIRED = ' no-required';
   const NO_RELEASE = ' no-release';
+  const MR_MISMATCH = ' mr-mismatch';
 
   const CHIP_CLASS = 'dhl-chip';
   const LABEL_CLASS = 'dhl-label';
@@ -45,7 +46,8 @@
   }
 
   // Подходит ли задача под чип: обычная метка или служебные «без меток» / «без обязательных меток»
-  function hasChip(labels, chip, required, excluded = [], exempt = false) {
+  function hasChip(labels, chip, required, excluded = [], exempt = false, mismatch = false) {
+    if (chip === MR_MISMATCH) return !!mismatch;
     if (chip === NO_LABELS) return !labels.length;
     if (chip === NO_REQUIRED) return !exempt && !hasRequired(labels, required) && !hasRequired(labels, excluded);
     if (chip === NO_RELEASE) return hasRequired(labels, excluded);
@@ -80,9 +82,9 @@
 
     // Исключённые чипы скрывают задачу всегда; из включённых нужна хотя бы одна («ИЛИ») или все («И»).
     // Метки ещё не загружены или Jira задачу не вернула (labels — null) — задачу не скрываем
-    function matches(labels, required, excluded = [], exempt = false) {
+    function matches(labels, required, excluded = [], exempt = false, mismatch = false) {
       if (!selected.size || !labels) return true;
-      const test = (chip) => hasChip(labels, chip, required, excluded, exempt);
+      const test = (chip) => hasChip(labels, chip, required, excluded, exempt, mismatch);
       if (chipsBy('exclude').some(test)) return false;
       const included = chipsBy('include');
       if (!included.length) return true;
@@ -116,7 +118,7 @@
 
     // Чипы: сначала «без обязательных меток», затем метки задач с числом задач (обязательные — первыми,
     // внутри групп частые — первыми) и «без меток». Служебные чипы показываем и с нулём — ноль тоже ответ
-    function chipsFor(labelLists, required, excluded = [], exempt = []) {
+    function chipsFor(labelLists, required, excluded = [], exempt = [], mismatch = null) {
       const counts = new Map();
       let noLabels = 0;
       let noRequired = 0;
@@ -142,6 +144,10 @@
       }
       if (excluded.length) {
         chips.unshift({ label: NO_RELEASE, text: 'не для релиза', count: noRelease, special: true, notRelease: true });
+      }
+      if (Array.isArray(mismatch)) {
+        const count = mismatch.filter(Boolean).length;
+        chips.unshift({ label: MR_MISMATCH, text: 'несоответствие меток', count, special: true, mismatch: true });
       }
       return chips;
     }
@@ -192,7 +198,9 @@
           chip.classList.toggle('dhl-special', !!spec.special);
           chip.classList.toggle('dhl-required', !!spec.required);
           chip.classList.toggle('dhl-not-release', !!spec.notRelease);
-          chip.title = (spec.required ? 'Обязательная метка. ' : spec.notRelease ? 'Не для релиза. ' : '') + CHIP_HINT;
+          chip.classList.toggle('dhl-mismatch', !!spec.mismatch);
+          chip.title = (spec.required ? 'Обязательная метка. ' : spec.notRelease ? 'Не для релиза. ' : '')
+            + (spec.mismatch ? 'Метки задачи не сходятся с проектами её MR. ' : '') + CHIP_HINT;
           chip.setAttribute('aria-pressed', String(!!state));
           return chip;
         })
@@ -269,6 +277,7 @@
     NO_LABELS,
     NO_REQUIRED,
     NO_RELEASE,
+    MR_MISMATCH,
     parseRequired,
     parseTypes,
     isExemptType,

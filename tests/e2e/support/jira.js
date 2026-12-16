@@ -73,7 +73,7 @@ async function fakeJira(context, issues = ISSUES) {
               labels: issue.labels,
               issuetype: { name: issue.type || 'Task' },
               status: { name: issue.status },
-              [MR_FIELD]: null
+              [MR_FIELD]: issue.mrs ? issue.mrs.join(' ') : null
             }
           }))
         }

@@ -26,8 +26,9 @@
   const TICKED_ATTR = 'data-dhr-ticked';
   const normalize = DevHelper.normalize;
   const { escapeHtml } = DevHelper.clipboard;
-  const { NO_LABELS, NO_REQUIRED, NO_RELEASE, isRequired, parseRequired, parseTypes, isExemptType, releaseState, setHidden } =
-    DevHelper.labelFilter;
+  const {
+    NO_LABELS, NO_REQUIRED, NO_RELEASE, MR_MISMATCH, isRequired, parseRequired, parseTypes, isExemptType, releaseState, setHidden
+  } = DevHelper.labelFilter;
 
   const VERSION_RE = /\/versions\/(\d+)/;
   const KEY_RE = /^[A-Z][A-Z0-9_]*-\d+$/;
@@ -52,6 +53,8 @@
   let summaryByKey = new Map();
   let typeByKey = new Map();
   let mrNote = '';
+  let mrLoaded = false;
+  let checksByKey = new Map();
   // Номер загрузки: ответ устаревшей загрузки (сменили релиз или настройки) не применяем
   let loadSeq = 0;
   let loading = false;
@@ -106,11 +109,12 @@
     const fieldName = (shared && shared.mrField) || jira.defaults.mrField;
     let mrFieldId = null;
     let note = '';
-    if (settings.rowMrLinks) {
+    const wanted = mrWanted();
+    if (wanted) {
       mrFieldId = await DevHelper.jiraApi.fieldId(fieldName);
       if (!mrFieldId) note = 'Нет поля «' + fieldName + '» — ссылки на MR не показаны';
     }
-    return { ...(await fetchIssues(id, mrFieldId)), note };
+    return { ...(await fetchIssues(id, mrFieldId)), note, mrLoaded: wanted };
   }
 
   function load(id) {
@@ -127,6 +131,7 @@
         summaryByKey = result.summaries;
         typeByKey = result.types;
         mrNote = result.note;
+        mrLoaded = result.mrLoaded;
         error = '';
         log('метки задач релиза загружены:', result.labels.size);
       })
@@ -210,8 +215,36 @@
     return isExemptType(typeByKey.get(key), exemptTypes());
   }
 
+  function mrRules() {
+    return DevHelper.mrLabels.parseRules(shared && shared.mrLabelRules);
+  }
+
+  function checkWanted() {
+    return !!settings.rowMrLabelsCheck && mrRules().length > 0;
+  }
+
+  function mrWanted() {
+    return !!settings.rowMrLinks || checkWanted();
+  }
+
+  function computeChecks() {
+    const checks = new Map();
+    if (!checkWanted() || !mrLoaded) return checks;
+    const rules = mrRules();
+    labelsByKey.forEach((labels, key) => {
+      if (isExempt(key)) return;
+      checks.set(key, DevHelper.mrLabels.check({ urls: mrsByKey.get(key) || [], labels, rules }));
+    });
+    return checks;
+  }
+
+  function isMismatch(key) {
+    const result = checksByKey.get(key);
+    return !!result && result.mismatch;
+  }
+
   function matches(key, required, excluded) {
-    return filter.matches(labelsByKey.get(key), required, excluded, isExempt(key));
+    return filter.matches(labelsByKey.get(key), required, excluded, isExempt(key), isMismatch(key));
   }
 
   // ---------- поиск Jira ----------
@@ -250,6 +283,11 @@
       }
       const missing = '(labels is EMPTY OR (' + lists.map((list) => 'labels not in ' + list).join(' AND ') + '))';
       return types ? '(' + missing + ' AND issuetype not in ' + types + ')' : missing;
+    }
+    if (chip === MR_MISMATCH) {
+      const keys = Array.from(labelsByKey.keys()).filter(isMismatch);
+      if (!keys.length) return negate ? 'issuekey is not EMPTY' : 'issuekey is EMPTY';
+      return 'key ' + (negate ? 'not in' : 'in') + ' (' + keys.join(', ') + ')';
     }
     if (chip === NO_RELEASE) {
       const list = labelsJql(excluded);
@@ -377,7 +415,9 @@
   function renderRowLabels(row, key, required, excluded, show) {
     let block = row.querySelector('.' + ROW_LABELS_CLASS);
     const labels = show ? labelsByKey.get(key).slice().sort((a, b) => a.localeCompare(b)) : [];
-    if (!labels.length) {
+    const check = checksByKey.get(key) || null;
+    const marks = check ? check.missing.length + check.mrProjects.length + check.labelProjects.length : 0;
+    if (!labels.length && !marks) {
       if (block) block.remove();
       return;
     }
@@ -387,10 +427,40 @@
     if (!block) block = buildRowLabels();
     if (summary.nextElementSibling !== block) summary.insertAdjacentElement('afterend', block);
 
-    const signature = JSON.stringify([labels, required, excluded, labels.map(filter.stateOf)]);
+    const signature = JSON.stringify([labels, required, excluded, labels.map(filter.stateOf), check]);
     if (block.dataset.signature === signature) return;
     block.dataset.signature = signature;
-    block.replaceChildren(...labels.map((label) => filter.buildLabel(label, required, excluded)));
+    const extra = check ? check.extra : [];
+    const chips = labels.map((label) => {
+      const chip = filter.buildLabel(label, required, excluded);
+      if (extra.includes(normalize(label))) {
+        chip.classList.add('dhr-label-extra');
+        chip.title = 'В задаче нет MR из проекта с этой меткой. ' + chip.title;
+      }
+      return chip;
+    });
+    if (check) chips.push(...mismatchMarks(check));
+    block.replaceChildren(...chips);
+  }
+
+  function mismatchMark(text, title) {
+    const mark = document.createElement('span');
+    mark.className = 'dhr-label-missing';
+    mark.textContent = text;
+    mark.title = title;
+    return mark;
+  }
+
+  function mismatchMarks(check) {
+    const marks = check.missing.map(({ label, refs }) =>
+      mismatchMark('+' + label, 'Нет метки «' + label + '» для MR ' + refs.join(', ')));
+    if (check.mrProjects.length) {
+      marks.push(mismatchMark('несколько проектов', 'MR из нескольких проектов: ' + check.mrProjects.join(', ')));
+    }
+    if (check.labelProjects.length) {
+      marks.push(mismatchMark('несколько меток проектов', 'Несколько меток проектов: ' + check.labelProjects.join(', ')));
+    }
+    return marks;
   }
 
   function renderRowRelease(row, key, required, excluded) {
@@ -599,6 +669,8 @@
       summaryByKey = new Map();
       typeByKey = new Map();
       mrNote = '';
+      mrLoaded = false;
+      checksByKey = new Map();
       filter.reset();
       checked = new Set();
       ticked = new Set();
@@ -630,7 +702,9 @@
     const required = requiredLabels();
     const excluded = excludedLabels();
     const keys = Array.from(labelsByKey.keys());
-    const chips = filter.chipsFor(keys.map((key) => labelsByKey.get(key)), required, excluded, keys.map(isExempt));
+    checksByKey = computeChecks();
+    const mismatch = checkWanted() && mrLoaded ? keys.map(isMismatch) : null;
+    const chips = filter.chipsFor(keys.map((key) => labelsByKey.get(key)), required, excluded, keys.map(isExempt), mismatch);
     filter.retain(new Set(chips.map((chip) => chip.label)));
 
     const shown = keys.filter((key) => matches(key, required, excluded)).length;
@@ -658,7 +732,7 @@
     renderBar(bar, chips, shown, keys.length, new Set(rows.values()).size, required, excluded);
     renderAlert(bar, releaseCounts(required, excluded));
     if (error) filter.setStatus(bar, 'Не удалось обновить метки: ' + error, true);
-    else if (settings.rowMrLinks && mrNote) filter.setStatus(bar, mrNote, true);
+    else if (mrWanted() && mrNote) filter.setStatus(bar, mrNote, true);
   }
 
   // Ключи со ссылками, которых нет в загруженных метках: задачу могли добавить в релиз после загрузки.
@@ -695,11 +769,14 @@
     onSettings(values, changes, initial) {
       settings = values;
       // Поле MR приходит в том же запросе, что и метки: включили ссылки или сменили поле — загружаем заново
-      if (!initial && version && 'rowMrLinks' in changes) load(version);
+      if (!initial && version && ('rowMrLinks' in changes || 'rowMrLabelsCheck' in changes) && mrWanted() !== mrLoaded) {
+        load(version);
+      }
     },
     onUse(id, values, changes, initial) {
       shared = values;
-      if (!initial && version && 'mrField' in changes) load(version);
+      if (initial || !version) return;
+      if ('mrField' in changes || ('mrLabelRules' in changes && settings && mrWanted() !== mrLoaded)) load(version);
     },
     render() {
       if (!active()) {

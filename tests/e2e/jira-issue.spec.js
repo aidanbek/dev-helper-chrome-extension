@@ -17,7 +17,8 @@ const STAGE = BLOCK + ' .dhj-btn[data-kind="stage"]';
 const PIPELINE = BLOCK + ' .dhj-btn[data-kind="pipeline"]';
 const NOTE = BLOCK + ' .dhj-note';
 
-function issuePage(status, mrs) {
+function issuePage(status, mrs, labels = ['back']) {
+  const labelLinks = labels.map((label) => `<a href="#">${label}</a>`).join(' ');
   const links = mrs.map((url) => `<a href="${url}">${url}</a>`).join(' ');
   return `<!doctype html>
 <html>
@@ -33,15 +34,15 @@ function issuePage(status, mrs) {
   </div>
   <div>
     <div><h3 ${HEADING}>Merge Request</h3><div>${links}</div></div>
-    <div><h3 ${HEADING}>Labels</h3><div><a href="#">back</a></div></div>
+    <div><h3 ${HEADING}>Labels</h3><div>${labelLinks}</div></div>
   </div>
 </body>
 </html>`;
 }
 
-async function openIssue(context, page, ext, { settings = {}, status = 'Тестирование', mrs = [BACK_MR, FRONT_MR] } = {}) {
+async function openIssue(context, page, ext, { settings = {}, status = 'Тестирование', mrs = [BACK_MR, FRONT_MR], labels } = {}) {
   await ext.enableOn('jiraIssue', HOST, { tgChat: CHAT, ...settings });
-  await context.route(ORIGIN + '/**', (route) => route.fulfill({ contentType: 'text/html', body: issuePage(status, mrs) }));
+  await context.route(ORIGIN + '/**', (route) => route.fulfill({ contentType: 'text/html', body: issuePage(status, mrs, labels) }));
   await page.goto(ISSUE_URL);
 }
 
@@ -141,5 +142,104 @@ test.describe('кнопка Telegram', () => {
     await expect(page.locator(NOTE)).toHaveText('MR shop/main-backend!12, shop/web/main-site!3');
     await expect(page.locator(NOTE)).not.toHaveClass(/dhj-error/);
     await expect(page.locator(TG)).toHaveAttribute('aria-disabled', 'false');
+  });
+});
+
+test.describe('метки проектов MR', () => {
+  const WARNING = '.dhj-labels-warning';
+  const LINE = WARNING + ' .dhj-labels-warning-line';
+  const RULES = [
+    { project: 'shop/main-backend', label: 'main-backend', area: 'backend' },
+    { project: 'shop/web/main-site', label: 'main-site', area: 'frontend' }
+  ];
+
+  test('нет метки проекта и области — строки с MR', async ({ context, page, ext }) => {
+    await openIssue(context, page, ext, { settings: { mrLabelRules: RULES }, mrs: [BACK_MR, BACK_MR_2], labels: ['back'] });
+
+    await expect(page.locator(LINE)).toHaveText([
+      '⚠ Нет метки «main-backend» для MR shop/main-backend!12, shop/main-backend!14',
+      '⚠ Нет метки «backend» для MR shop/main-backend!12, shop/main-backend!14'
+    ]);
+    await expect(page.locator(WARNING)).toHaveAttribute('data-kind', 'warning');
+  });
+
+  test('метки на месте — предупреждения нет', async ({ context, page, ext }) => {
+    await openIssue(context, page, ext, {
+      settings: { mrLabelRules: RULES },
+      mrs: [BACK_MR],
+      labels: ['Main-Backend', 'backend']
+    });
+    await expect(page.locator(BLOCK)).toBeVisible();
+    await expect(page.locator(WARNING)).toHaveCount(0);
+  });
+
+  test('MR из нескольких проектов, лишняя метка проекта — серой строкой', async ({ context, page, ext }) => {
+    await openIssue(context, page, ext, {
+      settings: { mrLabelRules: RULES },
+      mrs: [BACK_MR, FRONT_MR],
+      labels: ['main-backend', 'backend', 'main-site', 'frontend']
+    });
+    await expect(page.locator(LINE)).toHaveText([
+      '⚠ MR из нескольких проектов: «main-backend», «main-site»',
+      '⚠ Несколько меток проектов: «main-backend», «main-site»'
+    ]);
+
+    await openIssue(context, page, ext, {
+      settings: { mrLabelRules: RULES },
+      mrs: [BACK_MR],
+      labels: ['main-site', 'backend']
+    });
+    await expect(page.locator(LINE)).toHaveText([
+      '⚠ Нет метки «main-backend» для MR shop/main-backend!12',
+      'Метка «main-site»: в задаче нет MR из этого проекта'
+    ]);
+    await expect(page.locator(LINE).last()).toHaveAttribute('data-kind', 'hint');
+  });
+
+  test('вместе с предупреждением об обязательной метке — в одном блоке', async ({ context, page, ext }) => {
+    await openIssue(context, page, ext, {
+      settings: { mrLabelRules: RULES, requiredLabels: 'main-backend, main-site' },
+      mrs: [BACK_MR],
+      labels: ['back']
+    });
+    await expect(page.locator(WARNING)).toHaveCount(1);
+    await expect(page.locator(LINE)).toHaveText([
+      '⚠ Нет обязательной метки',
+      '⚠ Нет метки «main-backend» для MR shop/main-backend!12',
+      '⚠ Нет метки «backend» для MR shop/main-backend!12'
+    ]);
+  });
+
+  test('MR из проекта без правила, без правил или выключено — проверки нет', async ({ context, page, ext }) => {
+    await openIssue(context, page, ext, {
+      settings: { mrLabelRules: [{ project: 'shop/other', label: 'other' }] },
+      mrs: [BACK_MR],
+      labels: ['back']
+    });
+    await expect(page.locator(BLOCK)).toBeVisible();
+    await expect(page.locator(WARNING)).toHaveCount(0);
+
+    await ext.setStorage({ 'jira.mrLabelRules': RULES, 'jiraIssue.mrLabelsWarning': false });
+    await expect(page.locator(BLOCK)).toBeVisible();
+    await expect(page.locator(WARNING)).toHaveCount(0);
+
+    await ext.setStorage({ 'jiraIssue.mrLabelsWarning': true });
+    await expect(page.locator(LINE)).toHaveCount(2);
+
+    await ext.setStorage({ 'jira.mrLabelRules': [] });
+    await expect(page.locator(WARNING)).toHaveCount(0);
+  });
+
+  test('только в задачах проектов из настройки', async ({ context, page, ext }) => {
+    await openIssue(context, page, ext, {
+      settings: { mrLabelRules: RULES, labelsProjects: 'SHOP' },
+      mrs: [BACK_MR],
+      labels: ['back']
+    });
+    await expect(page.locator(BLOCK)).toBeVisible();
+    await expect(page.locator(WARNING)).toHaveCount(0);
+
+    await ext.setStorage({ 'jiraIssue.labelsProjects': 'PRJ' });
+    await expect(page.locator(LINE)).toHaveCount(2);
   });
 });

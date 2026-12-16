@@ -11,6 +11,7 @@
   const BTN_CLASS = 'dhj-btn';
   const NOTE_CLASS = 'dhj-note';
   const WARNING_CLASS = 'dhj-labels-warning';
+  const WARNING_LINE_CLASS = 'dhj-labels-warning-line';
   const OWN_SELECTOR = '.' + BLOCK_CLASS + ', .' + WARNING_CLASS;
   // Вариант в списке меток — атрибут, а не класс: React перезаписывает className, чужие атрибуты не трогает
   const REQUIRED_OPTION_ATTR = 'data-dhj-required-option';
@@ -207,11 +208,13 @@
 
   // Обязательные метки из настроек; предупреждение выключено или задача не из заданных проектов — как будто их нет.
   // Проект задачи не узнали, а проекты заданы — тоже не показываем: лучше промолчать, чем предупредить не там
-  function warningApplies(anchor) {
-    const current = settings || feature.defaults;
-    if (!current.labelsWarning) return false;
-    const projects = parseRequired(current.labelsProjects).map((key) => key.toUpperCase());
+  function projectApplies(anchor) {
+    const projects = parseRequired((settings || feature.defaults).labelsProjects).map((key) => key.toUpperCase());
     return !projects.length || projects.includes(projectOf(anchor));
+  }
+
+  function warningApplies(anchor) {
+    return !!(settings || feature.defaults).labelsWarning && projectApplies(anchor);
   }
 
   function activeRequired(anchor) {
@@ -238,6 +241,45 @@
     }
     if (required.length && !hasRequired(labels, required)) return { kind: 'missing', text: WARNING_TEXT };
     return null;
+  }
+
+  function quoted(labels) {
+    return labels.map((label) => '«' + label + '»').join(', ');
+  }
+
+  function mrLabelLines(anchor) {
+    const current = settings || feature.defaults;
+    if (!current.mrLabelsWarning || !projectApplies(anchor)) return [];
+    const rules = DevHelper.mrLabels.parseRules(mrRulesValue);
+    if (!rules.length || exemptState(anchor)) return [];
+    const labels = labelsOf(anchor, current.labelsField || feature.defaults.labelsField);
+    const field = findField(anchor, normalize(mrFieldValue || jira.defaults.mrField));
+    if (!labels || !field) return [];
+    const result = DevHelper.mrLabels.check({ urls: mrUrlsIn(field), labels, rules });
+    const lines = result.missing.map(({ label, refs }) => ({
+      kind: 'missing',
+      text: '⚠ Нет метки «' + label + '» для MR ' + refs.join(', ')
+    }));
+    if (result.mrProjects.length) {
+      lines.push({ kind: 'missing', text: '⚠ MR из нескольких проектов: ' + quoted(result.mrProjects) });
+    }
+    if (result.labelProjects.length) {
+      lines.push({ kind: 'missing', text: '⚠ Несколько меток проектов: ' + quoted(result.labelProjects) });
+    }
+    result.extra.forEach((label) => {
+      lines.push({ kind: 'hint', text: 'Метка «' + label + '»: в задаче нет MR из этого проекта' });
+    });
+    return lines;
+  }
+
+  function warningLines(anchor) {
+    const spec = warningOf(anchor);
+    return (spec ? [spec] : []).concat(mrLabelLines(anchor));
+  }
+
+  function warningKind(lines) {
+    if (lines.some((line) => line.kind === 'exclude')) return 'exclude';
+    return lines.every((line) => line.kind === 'hint') ? 'hint' : 'warning';
   }
 
   // Выделяем обязательные метки в выпадающем списке редактора поля. Пишем только при изменении
@@ -416,15 +458,26 @@
     return null;
   }
 
-  function renderWarning(place, spec) {
+  function renderWarning(place, lines) {
     let warning = ownAfter(place, WARNING_CLASS);
     if (!warning) {
       warning = document.createElement('div');
       warning.className = WARNING_CLASS;
       place.insertAdjacentElement('afterend', warning);
     }
-    if (warning.dataset.kind !== spec.kind) warning.dataset.kind = spec.kind;
-    if (warning.textContent !== spec.text) warning.textContent = spec.text;
+    const kind = warningKind(lines);
+    if (warning.dataset.kind !== kind) warning.dataset.kind = kind;
+    const signature = JSON.stringify(lines);
+    if (warning.dataset.signature !== signature) {
+      warning.dataset.signature = signature;
+      warning.replaceChildren(...lines.map((line) => {
+        const row = document.createElement('div');
+        row.className = WARNING_LINE_CLASS;
+        row.dataset.kind = line.kind;
+        row.textContent = line.text;
+        return row;
+      }));
+    }
     return warning;
   }
 
@@ -435,10 +488,10 @@
     document.querySelectorAll(STATUS_ANCHOR).forEach((anchor) => {
       markRequiredOptions(anchor);
       const kinds = kindsFor(anchor);
-      const spec = warningOf(anchor);
-      if (!kinds.length && !spec) return;
+      const lines = warningLines(anchor);
+      if (!kinds.length && !lines.length) return;
       const place = statusRow(anchor);
-      const warning = spec ? renderWarning(place, spec) : null;
+      const warning = lines.length ? renderWarning(place, lines) : null;
       if (warning) stale.delete(warning);
       if (!kinds.length) return;
       let block = ownAfter(place, BLOCK_CLASS);
@@ -467,10 +520,12 @@
   let excludedValue = '';
   let exemptValue = '';
   let mrFieldValue = '';
+  let mrRulesValue = [];
 
   function active() {
     return !!settings && settings.enabled
-      && (settings.tgButton || settings.stageButton || settings.pipelineButton || settings.labelsWarning);
+      && (settings.tgButton || settings.stageButton || settings.pipelineButton || settings.labelsWarning
+        || settings.mrLabelsWarning);
   }
 
   // Jira — SPA: задачи открываются модальным окном и перерисовываются без перезагрузки страницы.
@@ -486,6 +541,7 @@
       excludedValue = values.excludedLabels;
       exemptValue = values.exemptTypes;
       mrFieldValue = values.mrField;
+      mrRulesValue = values.mrLabelRules;
     },
     render() {
       if (active()) mount();

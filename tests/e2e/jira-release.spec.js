@@ -233,3 +233,69 @@ test.describe('типы задач без обязательных меток', 
     await expect(page.locator(NO_REQUIRED_CHIP)).toHaveText('без обязательных меток · 2');
   });
 });
+
+test.describe('метки проектов MR', () => {
+  const GITLAB = 'https://gitlab.example.com/';
+  const RULES = [
+    { project: 'shop/backend', label: 'back', area: 'backend' },
+    { project: 'shop/web', label: 'front', area: 'frontend' }
+  ];
+  const MISMATCH = BAR + ' .dhl-chips [data-label=" mr-mismatch"]';
+  const issues = [
+    { key: 'PRJ-1', summary: 'Fix login form', status: 'Done', labels: ['back', 'backend'], mrs: [GITLAB + 'shop/backend/-/merge_requests/1'] },
+    { key: 'PRJ-2', summary: 'Add cart badge', status: 'In Progress', labels: ['front'], mrs: [GITLAB + 'shop/web/-/merge_requests/2'] },
+    { key: 'PRJ-3', summary: 'Update price import', status: 'Done', labels: ['front', 'backend'], mrs: [GITLAB + 'shop/backend/-/merge_requests/3'] },
+    { key: 'PRJ-4', summary: 'Epic', status: 'Done', labels: [], type: 'Epic', mrs: [GITLAB + 'shop/backend/-/merge_requests/4'] }
+  ];
+
+  function marks(page, key) {
+    return row(page, key).locator('.dhr-label-missing');
+  }
+
+  test('недостающие метки в строке, лишняя — пунктиром, чип считает задачи', async ({ context, page, ext }) => {
+    await openRelease(context, page, ext, { mrLabelRules: RULES, exemptTypes: 'Epic' }, issues);
+
+    await expect(marks(page, 'PRJ-1')).toHaveCount(0);
+    await expect(marks(page, 'PRJ-2')).toHaveText(['+frontend']);
+    await expect(marks(page, 'PRJ-2')).toHaveAttribute('title', 'Нет метки «frontend» для MR shop/web!2');
+    await expect(marks(page, 'PRJ-3')).toHaveText(['+back']);
+    await expect(row(page, 'PRJ-3').locator('.dhr-label-extra')).toHaveText('front');
+    await expect(marks(page, 'PRJ-4')).toHaveCount(0);
+    await expect(page.locator(MISMATCH)).toHaveText('несоответствие меток · 2');
+  });
+
+  test('чип «несоответствие меток» оставляет только такие задачи, в поиске — по ключам', async ({ context, page, ext }) => {
+    await openRelease(context, page, ext, { mrLabelRules: RULES, exemptTypes: 'Epic' }, issues);
+
+    await page.locator(MISMATCH).click();
+    await expect(row(page, 'PRJ-1')).toBeHidden();
+    await expect(row(page, 'PRJ-4')).toBeHidden();
+    await expect(row(page, 'PRJ-2')).toBeVisible();
+    await expect(row(page, 'PRJ-3')).toBeVisible();
+    const href = await page.locator(BAR + ' a.dhr-action').getAttribute('href');
+    expect(decodeURIComponent(href)).toContain('key in (PRJ-2, PRJ-3)');
+  });
+
+  test('без кнопок MR проверка работает, выключение и пустые правила убирают её', async ({ context, page, ext }) => {
+    await openRelease(context, page, ext, { mrLabelRules: RULES, rowMrLinks: false }, issues);
+    await expect(page.locator('.dhr-row-mr')).toHaveCount(0);
+    await expect(marks(page, 'PRJ-2')).toHaveText(['+frontend']);
+
+    await ext.setStorage({ 'jiraRelease.rowMrLabelsCheck': false });
+    await expect(page.locator('.dhr-label-missing')).toHaveCount(0);
+    await expect(page.locator(MISMATCH)).toHaveCount(0);
+
+    await ext.setStorage({ 'jiraRelease.rowMrLabelsCheck': true });
+    await expect(marks(page, 'PRJ-2')).toHaveText(['+frontend']);
+
+    await ext.setStorage({ 'jira.mrLabelRules': [] });
+    await expect(page.locator('.dhr-label-missing')).toHaveCount(0);
+    await expect(page.locator(MISMATCH)).toHaveCount(0);
+  });
+
+  test('без правил чипа нет', async ({ context, page, ext }) => {
+    await openRelease(context, page, ext, {}, issues);
+    await expect(page.locator(BAR + ' .dhl-chips [data-label="back"]')).toBeVisible();
+    await expect(page.locator(MISMATCH)).toHaveCount(0);
+  });
+});
