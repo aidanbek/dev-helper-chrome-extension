@@ -17,10 +17,32 @@ function mrUrl(iid = 12) {
   return ORIGIN + '/' + PROJECT + '/-/merge_requests/' + iid;
 }
 
+function reviewPanel(iid, drafts) {
+  if (!drafts.length) return '';
+  const items = drafts.map(({ id, text }) =>
+    '<div class="pending-review-item" data-id="' + id + '" style="display: flex"><p>' + escapeHtml(text) + '</p></div>').join('');
+  return `<div class="merge-request-review-drawer">${items}</div>
+  <script>
+    const store = {
+      drafts: ${JSON.stringify(drafts)},
+      async deleteDraft(draft) {
+        const response = await fetch('/${PROJECT}/-/merge_requests/${iid}/drafts/' + draft.id, { method: 'DELETE' });
+        if (!response.ok) return;
+        store.drafts = store.drafts.filter(({ id }) => id !== draft.id);
+        document.querySelector('.pending-review-item[data-id="' + draft.id + '"]').remove();
+      }
+    };
+    const $pinia = { _s: new Map([['batchComments', store]]) };
+    for (const item of document.querySelectorAll('.pending-review-item')) {
+      item.__vue__ = { $pinia, draft: store.drafts.find(({ id }) => String(id) === item.dataset.id) };
+    }
+  </script>`;
+}
+
 // approvals — сколько аватарок в блоке апрувов, unresolved — нерешённых тредов
 // labels — метки в сайдбаре (ссылки на список MR с фильтром, как у GitLab), descriptionLabels — такие же ссылки в описании
 function mrPage({
-  iid = 12, title, author = 'jdoe', source, target = 'develop', approvals = 0, unresolved = 0, labels = [], descriptionLabels = []
+  iid = 12, title, author = 'jdoe', source, target = 'develop', approvals = 0, unresolved = 0, labels = [], descriptionLabels = [], drafts = []
 }) {
   const avatars = Array.from({ length: approvals }, (_, i) =>
     '<a href="/approver' + i + '"><img class="avatar" alt=""></a>').join('');
@@ -51,6 +73,7 @@ function mrPage({
       <button type="button" class="btn" data-testid="merge-button" onclick="document.body.dataset.merged = 'yes'">Merge</button>
     </div>
   </div>
+  ${reviewPanel(iid, drafts)}
 </body>
 </html>`;
 }
@@ -75,13 +98,16 @@ function diffsMetadata(files, realSize = String(files.length)) {
 
 // Подменяет GitLab в контексте. mr — параметры страницы MR (см. mrPage), conflicts — ответ widget.json,
 // diffFiles и realSize — diffs_metadata.json (diffsStatus — код ошибки вместо него), apiLabels — метки MR в ответе API
-async function fakeGitlab(context, { conflicts = false, diffFiles = DIFF_FILES, realSize, diffsStatus = 200, apiLabels = [], ...mr }) {
+async function fakeGitlab(context, { conflicts = false, diffFiles = DIFF_FILES, realSize, diffsStatus = 200, apiLabels = [], draftStatus = 200, ...mr }) {
   const pagePath = new URL(mrUrl(mr.iid)).pathname;
   const apiPath = '/api/v4/projects/' + encodeURIComponent(PROJECT) + '/merge_requests/' + (mr.iid || 12);
   await context.route(ORIGIN + '/**', (route) => {
     const { pathname } = new URL(route.request().url());
     if (pathname === pagePath + '/widget.json') {
       return route.fulfill({ json: { has_conflicts: conflicts } });
+    }
+    if (pathname.startsWith(pagePath + '/drafts/')) {
+      return route.fulfill({ status: draftStatus, body: '' });
     }
     if (pathname === apiPath) {
       return route.fulfill({ json: { iid: mr.iid || 12, labels: apiLabels } });

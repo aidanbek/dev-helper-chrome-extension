@@ -25,7 +25,8 @@ Dev Helper не собирает, не хранит на внешних серв
   чтобы показать фильтр по меткам и ссылки на MR в списке. На странице задачи Jira расширение запрашивает у того же сайта
   метки задач из таблиц на странице (например, дочерних задач эпика), чтобы показать их и фильтр по меткам. При импорте по ссылке расширение по вашему действию
   загружает файл настроек с указанного вами адреса (с куками этого сайта, чтобы открылся приватный файл);
-  на этот адрес ничего не отправляется. Других запросов нет, аналитики и трекинга нет.
+  на этот адрес ничего не отправляется. Когда вы удаляете черновик комментария к merge request,
+  запрос на удаление отправляет сама страница GitLab на свой сервер. Других запросов нет, аналитики и трекинга нет.
 - **Cookie.** На сайте, который вы добавили и к которому выдали доступ, расширение показывает его cookie в окне расширения
   и по вашему действию меняет их значение, добавляет или удаляет cookie. Сами значения в страницу сайта не попадают. Сохранённые вами списки значений хранятся в настройках. Значения cookie никуда не отправляются.
 - **Внешние ссылки.** По вашему действию расширение открывает указанные вами в настройках ссылки
@@ -55,6 +56,7 @@ Dev Helper does not collect user data, does not store it on external servers, an
   and MR links in the list. On a Jira issue page it requests the labels of the issues listed in the page's tables
   (e.g. an epic's child issues) from the same Jira site to show them and the labels filter. When importing from a URL, on your action the extension downloads the settings file
   from the address you entered (with that site's cookies, so a private file can be opened); nothing is sent to it.
+  When you delete a pending merge request comment, the GitLab page itself sends the delete request to its own server.
   No other requests are made; there is no analytics or tracking.
 - **Cookies.** On a site you added and granted access to, the extension shows its cookies in the extension popup
   and, on your action, changes their values, adds or deletes cookies, deletes all of the site's cookies or clears the browser cache

@@ -75,12 +75,23 @@ Content script фичи разбит по блокам, общее — в про
 | `actions.js` | блок кнопок в шапке MR: `mount` / `unmount` |
 | `list.js` | кнопки в списках MR |
 | `comment-prefixes.js` | кнопки префиксов в форме комментария |
+| `drafts.js` | кнопка удаления у черновиков в панели «Submit your review» |
 | `merge-confirm.js` | подтверждение мержа в защищённую ветку |
 | `content.js` | жизненный цикл (`mountFeature`), настройки, горячая клавиша |
 
 Файлы подключаются в этом порядке. Каждый в конце публикует свои функции и константы через
 `Object.assign(MR, { … })`; чужие вызывает как `MR.имя()` — во время работы, а не при загрузке файла.
 Общее изменяемое состояние (`settings`, `enabled`, `myUsernames`, …) живёт прямо в `MR`.
+
+### Удаление черновика
+
+В разметке панели нет id черновика, а порядок строк GitLab не гарантирует, поэтому сопоставлять строки с ответом API
+нельзя. Точный черновик знает только Vue-компонент строки, но из content script (isolated world) он не виден:
+
+1. `drafts.js` помечает строку `data-glmrh-draft="<uuid>"` и шлёт `{ type: 'mergeRequests.deleteDraft', token }`.
+2. `background.js` фичи выполняет функцию в `world: 'MAIN'` (`chrome.scripting.executeScript`).
+3. Она берёт `draft` из `__vue__` строки и вызывает `deleteDraft(draft)` хранилища Pinia `batchComments`.
+4. Ответ: `deleted`, `failed` (черновик остался в хранилище) или `unsupported` (данных нет — ничего не удаляется).
 
 ## Списки на странице настроек
 

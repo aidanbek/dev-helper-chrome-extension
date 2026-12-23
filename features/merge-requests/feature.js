@@ -15,7 +15,9 @@
       'Под строкой «… requested to merge … into …» — размер MR: метка S / M / L / XL, файлы (изменено, добавлено, удалено) и строки +/−; ' +
       'у большого MR — вопрос, можно ли его разбить. ' +
       'Кнопки префиксов из настроек (например, blocking или nit) в форме комментария ставят префикс в начало комментария. ' +
+      'В панели «Submit your review» у каждого черновика комментария — кнопка удаления. ' +
       'Мерж в защищённую ветку (main, master, production…) — только после подтверждения, её бейдж в шапке MR красный.',
+    background: ['features/merge-requests/background.js'],
     // Content script регистрирует background на хостах из настройки hosts, к которым выдан доступ
     content: {
       sitesLabel: 'Адреса GitLab',
@@ -35,6 +37,7 @@
         'features/merge-requests/actions.js',
         'features/merge-requests/list.js',
         'features/merge-requests/comment-prefixes.js',
+        'features/merge-requests/drafts.js',
         'features/merge-requests/merge-confirm.js',
         'features/merge-requests/content.js'
       ],
@@ -70,6 +73,7 @@
       // color — цвет кнопки (#rrggbb), пусто — обычная серая кнопка GitLab
       commentPrefixes: [],
       commentPrefixBold: true,
+      draftDeleteButtons: true,
       mergeConfirm: true,
       // Шаблоны через запятую, «*» — любые символы
       protectedBranches: 'main, master, production, prod, release/*'

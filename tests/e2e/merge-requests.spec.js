@@ -284,6 +284,88 @@ test.describe('размер MR', () => {
   });
 });
 
+test.describe('удаление черновика комментария', () => {
+  const DRAFTS = [{ id: 30, text: 'nit: rename' }, { id: 10, text: 'nit: rename' }, { id: 20, text: 'blocking: null' }];
+  const ITEM = '.pending-review-item';
+  const DELETE_BTN = '.glmrh-draft-delete';
+
+  function trackDeletes(page) {
+    const deleted = [];
+    page.on('request', (request) => {
+      if (request.method() === 'DELETE') deleted.push(new URL(request.url()).pathname.split('/').pop());
+    });
+    return deleted;
+  }
+
+  test('второй клик удаляет именно этот черновик, даже если рядом такой же текст', async ({ context, page, ext }) => {
+    await ext.enableOn('mergeRequests', HOST);
+    const deleted = trackDeletes(page);
+    await openMr(context, page, { ...MR, drafts: DRAFTS });
+    await expect(page.locator(DELETE_BTN)).toHaveCount(3);
+
+    const button = page.locator(ITEM + '[data-id="10"] ' + DELETE_BTN);
+    await button.click();
+    await expect(button).toHaveText('Удалить?');
+    expect(deleted).toEqual([]);
+
+    await button.click();
+    await expect(page.locator(ITEM + '[data-id="10"]')).toHaveCount(0);
+    await expect(page.locator(ITEM)).toHaveCount(2);
+    expect(deleted).toEqual(['10']);
+  });
+
+  test('двойной клик не удаляет', async ({ context, page, ext }) => {
+    await ext.enableOn('mergeRequests', HOST);
+    const deleted = trackDeletes(page);
+    await openMr(context, page, { ...MR, drafts: DRAFTS });
+    const button = page.locator(DELETE_BTN).first();
+    await button.dblclick();
+    await expect(button).toHaveText('Удалить?');
+    expect(deleted).toEqual([]);
+  });
+
+  test('без второго клика вопрос сбрасывается', async ({ context, page, ext }) => {
+    await ext.enableOn('mergeRequests', HOST);
+    await openMr(context, page, { ...MR, drafts: DRAFTS });
+    const button = page.locator(DELETE_BTN).first();
+    await button.click();
+    await expect(button).toHaveText('Удалить?');
+    await expect(button).toHaveText('', { timeout: 6000 });
+  });
+
+  test('ошибка GitLab — черновик остаётся, кнопка сообщает о неудаче', async ({ context, page, ext }) => {
+    await ext.enableOn('mergeRequests', HOST);
+    await openMr(context, page, { ...MR, drafts: DRAFTS }, { draftStatus: 500 });
+    const button = page.locator(DELETE_BTN).first();
+    await button.click();
+    await button.click();
+    await expect(button).toHaveText('Не удалось');
+    await expect(button).toHaveAttribute('title', 'GitLab не удалил черновик');
+    await expect(page.locator(ITEM)).toHaveCount(3);
+  });
+
+  test('нет данных Vue — ничего не удаляет', async ({ context, page, ext }) => {
+    await ext.enableOn('mergeRequests', HOST);
+    const deleted = trackDeletes(page);
+    await openMr(context, page, { ...MR, drafts: DRAFTS });
+    const button = page.locator(DELETE_BTN).first();
+    await expect(button).toBeVisible();
+    await page.evaluate((selector) => { document.querySelector(selector).__vue__ = null; }, ITEM);
+    await button.click();
+    await button.click();
+    await expect(button).toHaveText('Не удалось');
+    expect(deleted).toEqual([]);
+  });
+
+  test('выключается галочкой в настройках', async ({ context, page, ext }) => {
+    await ext.enableOn('mergeRequests', HOST);
+    await openMr(context, page, { ...MR, drafts: DRAFTS });
+    await expect(page.locator(DELETE_BTN)).toHaveCount(3);
+    await ext.setStorage({ 'mergeRequests.draftDeleteButtons': false });
+    await expect(page.locator(DELETE_BTN)).toHaveCount(0);
+  });
+});
+
 test('выключение фичи в настройках убирает кнопки без перезагрузки', async ({ context, page, ext }) => {
   await ext.enableOn('mergeRequests', HOST);
   await openMr(context, page);

@@ -311,3 +311,18 @@
   padding: 16px;
   border-top: 1px solid var(--gl-border-color-default, #dcdcde);
 }
+
+.glmrh-draft-delete {
+  flex: none;
+  align-self: flex-start;
+  margin-left: auto;
+}
+
+.glmrh-draft-delete .gl-button-text:empty {
+  display: none;
+}
+
+.glmrh-draft-delete.glmrh-draft-armed {
+  color: var(--gl-text-color-danger, #c02f12) !important;
+  box-shadow: inset 0 0 0 1px currentcolor !important;
+}

@@ -17,6 +17,7 @@
   let jiraButtonEnabled = feature.defaults.jiraButton;
   let stageButtonEnabled = feature.defaults.stageButton;
   let prefixButtonsEnabled = feature.defaults.commentPrefixButtons;
+  let draftButtonsEnabled = feature.defaults.draftDeleteButtons;
   MR.mergeConfirmEnabled = feature.defaults.mergeConfirm;
   let sizeBlockEnabled = feature.defaults.sizeBlock;
   MR.myUsernames = [];
@@ -45,6 +46,10 @@
     return MR.enabled && MR.isMrPage() && prefixButtonsEnabled;
   }
 
+  function draftsOnThisMr() {
+    return MR.enabled && MR.isMrPage() && draftButtonsEnabled;
+  }
+
   function applySettings(values) {
     MR.settings = { ...(MR.settings || feature.defaults), ...values };
     if ('enabled' in values) MR.enabled = !!values.enabled;
@@ -53,6 +58,7 @@
     if ('jiraButton' in values) jiraButtonEnabled = !!values.jiraButton;
     if ('stageButton' in values) stageButtonEnabled = !!values.stageButton;
     if ('commentPrefixButtons' in values) prefixButtonsEnabled = !!values.commentPrefixButtons;
+    if ('draftDeleteButtons' in values) draftButtonsEnabled = !!values.draftDeleteButtons;
     if ('mergeConfirm' in values) MR.mergeConfirmEnabled = !!values.mergeConfirm;
     if ('sizeBlock' in values) sizeBlockEnabled = !!values.sizeBlock;
     if ('protectedBranches' in values) MR.protectedPatterns = MR.branchPatterns(values.protectedBranches);
@@ -80,6 +86,8 @@
     }
     if (prefixesOnThisMr()) MR.mountPrefixes();
     else MR.unmountPrefixes();
+    if (draftsOnThisMr()) MR.mountDraftButtons();
+    else MR.unmountDraftButtons();
     if (MR.enabled && listButtonsEnabled) MR.mountListButtons();
     else MR.unmountListButtons();
   }

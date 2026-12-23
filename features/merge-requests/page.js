@@ -212,6 +212,7 @@
   const ICON_WARNING = 'warning-solid';
   const ICON_MERGE_REQUEST = 'merge-request';
   const ICON_DOC_CHANGES = 'doc-changes';
+  const ICON_REMOVE = 'remove';
 
   // Фолбэк, если спрайт иконок GitLab на странице не нашёлся
   const FALLBACK_ICON_PATHS = {
@@ -230,6 +231,9 @@
       'M4 1a2 2 0 1 0 0 4a2 2 0 1 0 0-4Zm0 1a1 1 0 1 1 0 2a1 1 0 1 1 0-2ZM3.5 5.5h1v5.5h-1ZM4 11a2 2 0 1 0 0 4' +
       'a2 2 0 1 0 0-4Zm0 1a1 1 0 1 1 0 2a1 1 0 1 1 0-2ZM12 11a2 2 0 1 0 0 4a2 2 0 1 0 0-4Zm0 1a1 1 0 1 1 0 2' +
       'a1 1 0 1 1 0-2ZM11.5 5.5h1V11h-1ZM8 4.5h4.5v1H8ZM8 2.5v5L5.5 5Z',
+    [ICON_REMOVE]:
+      'M6 1h4a1 1 0 0 1 1 1v1h3v1.5h-1V13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4.5H2V3h3V2a1 1 0 0 1 1-1Z' +
+      'M4.5 4.5V13a.5.5 0 0 0 .5.5h6a.5.5 0 0 0 .5-.5V4.5h-7ZM6 6h1.25v6H6V6ZM8.75 6H10v6H8.75V6Z',
     // Лист с «+» и «−»
     [ICON_DOC_CHANGES]:
       'M3 1h6.5L13 4.5V15H3V1Zm1.5 1.5v11h7V5.5H8.5v-3h-4ZM7.25 5v1.5h-1.5V8h1.5v1.5h1.5V8h1.5V6.5h-1.5V5h-1.5Z' +
@@ -292,6 +296,7 @@
     ICON_DOC_CHANGES,
     ICON_EXTERNAL,
     ICON_MERGE_REQUEST,
+    ICON_REMOVE,
     ICON_WARNING,
     JIRA_BTN_ID,
     MR_LINK_RE,

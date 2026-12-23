@@ -243,3 +243,16 @@
     <label for="mr-commentPrefixBold">Префикс жирным (<code>**nit:**</code>)</label>
   </div>
 </fieldset>
+
+<fieldset>
+  <legend>Черновики комментариев</legend>
+  <div class="checkbox">
+    <input type="checkbox" id="mr-draftDeleteButtons" data-field="draftDeleteButtons">
+    <label for="mr-draftDeleteButtons">Кнопка удаления у каждого черновика в панели «Submit your review»</label>
+  </div>
+  <p class="hint">
+    Удаляет один неопубликованный комментарий, остальные остаются — в отличие от «Discard review».
+    Первый клик спрашивает «Удалить?», второй удаляет; отменить удаление нельзя.
+    Показывается на всех MR, независимо от «Только мои MR».
+  </p>
+</fieldset>

@@ -29,6 +29,7 @@ Merge requests (GitLab, включая self-hosted):
 • Кнопка «Создать MR на stage», когда MR готов: не Draft, без конфликтов, с апрувами и без нерешённых тредов.
 • Размер MR в шапке: метка S / M / L / XL, сколько файлов изменено, добавлено и удалено, сколько строк +/−.
 • Кнопки префиксов комментариев (blocking:, nit: — свои, со своими цветами): префикс в начало комментария в один клик.
+• Удаление отдельного черновика комментария прямо в панели «Submit your review», а не всего ревью сразу.
 • Защита от случайного мержа в main, master, production и другие ветки из списка: кнопки Merge красные,
   мерж — только после подтверждения с 10-секундным отсчётом.
 
@@ -83,6 +84,7 @@ Merge requests (GitLab, including self-hosted):
 • "Create MR to stage" button once the MR is ready: not a Draft, no conflicts, approved, no unresolved threads.
 • MR size in the header: S / M / L / XL label, files changed, added and deleted, lines +/−.
 • Comment prefix buttons (blocking:, nit: — your own, in your own colors): put a prefix at the start of a comment in one click.
+• Delete a single pending comment right in the "Submit your review" panel instead of discarding the whole review.
 • Protection against accidental merges into main, master, production and other branches from your list: Merge buttons
   turn red, and merging needs a confirmation with a 10-second countdown.
 
@@ -351,7 +353,9 @@ The user can export these settings to a file or the clipboard and import them ba
 or a URL the user enters; nothing is sent anywhere.
 
 **scripting** — EN: Registers each feature's content script (`chrome.scripting.registerContentScripts`) only on sites
-the user has added in the settings and granted access to. No code is injected anywhere else.
+the user has added in the settings and granted access to. When the user deletes a pending review comment, a function bundled
+with the extension runs in the GitLab page (`chrome.scripting.executeScript`) to call GitLab's own delete action.
+No code is injected anywhere else.
 
 **contextMenus** — EN: Adds an item per user-defined "page → link" rule to the context menu, shown only on pages
 and links that match the rule's URL pattern. Clicking it opens the resulting link in a new tab.
