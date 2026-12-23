@@ -6,6 +6,7 @@
   const log = DevHelper.log;
 
   const DRAFT_ITEM_SELECTOR = '.pending-review-item';
+  const DRAFT_LINK_SELECTOR = '[data-testid="preview-item-header"]';
   const DRAFT_BTN_CLASS = 'glmrh-draft-delete';
   const DRAFT_ARMED_CLASS = 'glmrh-draft-armed';
   const RESET_DELAY = 4000;
@@ -35,9 +36,9 @@
     btn._glmrhReset = setTimeout(() => reset(btn), RESET_DELAY);
   }
 
-  async function requestDelete(token) {
+  async function request(type, token) {
     try {
-      return await chrome.runtime.sendMessage({ type: 'mergeRequests.deleteDraft', token });
+      return await chrome.runtime.sendMessage({ type, token });
     } catch (e) {
       return 'unavailable';
     }
@@ -48,7 +49,7 @@
     btn.disabled = true;
     show(btn, 'Удаляю…', HINT);
     item.dataset.glmrhDraft = crypto.randomUUID();
-    const status = await requestDelete(item.dataset.glmrhDraft);
+    const status = await request('mergeRequests.deleteDraft', item.dataset.glmrhDraft);
     delete item.dataset.glmrhDraft;
     if (status === 'deleted') return;
 
@@ -81,6 +82,21 @@
     });
     return btn;
   }
+
+  async function revealDraft(item) {
+    const token = crypto.randomUUID();
+    item.dataset.glmrhDraftReveal = token;
+    const status = await request('mergeRequests.revealDraft', token);
+    if (item.dataset.glmrhDraftReveal === token) delete item.dataset.glmrhDraftReveal;
+    log('переход к черновику:', status);
+  }
+
+  document.addEventListener('click', (event) => {
+    if (!MR.enabled || !MR.isMrPage()) return;
+    const link = event.target instanceof Element && event.target.closest(DRAFT_LINK_SELECTOR);
+    const item = link && link.closest(DRAFT_ITEM_SELECTOR);
+    if (item) revealDraft(item);
+  });
 
   function mountDraftButtons() {
     for (const item of document.querySelectorAll(DRAFT_ITEM_SELECTOR)) {

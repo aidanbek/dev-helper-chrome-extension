@@ -369,8 +369,9 @@ The user can export these settings to a file or the clipboard and import them ba
 or a URL the user enters; nothing is sent anywhere.
 
 **scripting** — EN: Registers each feature's content script (`chrome.scripting.registerContentScripts`) only on sites
-the user has added in the settings and granted access to. When the user deletes a pending review comment, a function bundled
-with the extension runs in the GitLab page (`chrome.scripting.executeScript`) to call GitLab's own delete action.
+the user has added in the settings and granted access to. When the user deletes or opens a pending review comment, a function
+bundled with the extension runs in the GitLab page (`chrome.scripting.executeScript`) to call GitLab's own delete action
+or to scroll to the comment.
 No code is injected anywhere else.
 
 **contextMenus** — EN: Adds an item per user-defined "page → link" rule to the context menu, shown only on pages

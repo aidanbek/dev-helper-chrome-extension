@@ -39,7 +39,26 @@ function reviewPanel(iid, drafts) {
     .draft-body p { overflow-wrap: anywhere; }
   </style>
   <div class="merge-request-review-drawer">${items}</div>
+  <div id="diffs" class="tab-pane">
+    <div style="height: 6000px"></div>
+    <div id="far-file"></div>
+    <div style="height: 6000px"></div>
+  </div>
   <script>
+    const renderNotes = (path) => {
+      document.querySelector('#far-file').innerHTML = store.drafts.filter((draft) => draft.file_path === path)
+        .map(({ id }) => '<div class="draft-note-component"><div id="note_' + id + '">draft</div></div>').join('');
+    };
+    const diffs = {
+      diffFiles: [],
+      viewDiffsFileByFile: false,
+      scrollToFile({ path }) {
+        document.body.dataset.scrolledTo = path;
+        setTimeout(() => history.replaceState(null, '', '#file-hash'));
+        setTimeout(() => renderNotes(path), 300);
+      }
+    };
+    const loadFiles = () => { diffs.diffFiles = store.drafts.map(({ file_path }) => ({ file_path })); };
     const store = {
       drafts: ${JSON.stringify(drafts)},
       async deleteDraft(draft) {
@@ -49,10 +68,16 @@ function reviewPanel(iid, drafts) {
         document.querySelector('.pending-review-item[data-id="' + draft.id + '"]').remove();
       }
     };
-    const $pinia = { _s: new Map([['batchComments', store]]) };
+    const $pinia = { _s: new Map([['batchComments', store], ['legacyDiffs', diffs]]) };
     for (const item of document.querySelectorAll('.pending-review-item')) {
       item.__vue__ = { $pinia, draft: store.drafts.find(({ id }) => String(id) === item.dataset.id) };
+      item.querySelector('[data-testid="preview-item-header"]').addEventListener('click', () => {
+        const note = document.querySelector('#diffs #note_' + item.dataset.id);
+        location.hash = 'note_' + item.dataset.id;
+        if (note) note.scrollIntoView();
+      });
     }
+    loadFiles();
   </script>`;
 }
 

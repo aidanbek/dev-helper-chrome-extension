@@ -385,6 +385,60 @@ test.describe('удаление черновика комментария', () =
   });
 });
 
+test.describe('переход к черновику комментария', () => {
+  const FILE = { file_path: 'app/far.php', file_hash: 'abc' };
+  const DRAFTS = [{ id: 10, text: 'nit: rename', ...FILE }, { id: 20, text: 'question: why' }];
+  const item = (page, id) => page.locator('.pending-review-item[data-id="' + id + '"]');
+  const link = (page, id) => item(page, id).locator('[data-testid="preview-item-header"]');
+
+  async function openDrafts(context, page) {
+    await openMr(context, page, { ...MR, drafts: DRAFTS });
+    await expect(page.locator('.glmrh-draft-delete')).toHaveCount(2);
+  }
+
+  test('файл не отрисован — прокручивает к файлу, затем к комментарию', async ({ context, page, ext }) => {
+    await ext.enableOn('mergeRequests', HOST);
+    await openDrafts(context, page);
+    await link(page, 10).click();
+    await expect(page.locator('#note_10')).toBeInViewport();
+    await expect(page).toHaveURL(/#note_10$/);
+    await expect(page.locator('body')).toHaveAttribute('data-scrolled-to', 'app/far.php');
+  });
+
+  test('ждёт, пока GitLab догрузит файл', async ({ context, page, ext }) => {
+    await ext.enableOn('mergeRequests', HOST);
+    await openDrafts(context, page);
+    await page.evaluate('diffs.diffFiles = []; setTimeout(loadFiles, 1000)');
+    await link(page, 10).click();
+    await expect(page.locator('#note_10')).toBeInViewport();
+    await expect(page).toHaveURL(/#note_10$/);
+  });
+
+  test('прокрутка колесом отменяет переход', async ({ context, page, ext }) => {
+    await ext.enableOn('mergeRequests', HOST);
+    await openDrafts(context, page);
+    await page.evaluate('diffs.diffFiles = []');
+    await link(page, 10).click();
+    await expect(item(page, 10)).toHaveAttribute('data-glmrh-draft-reveal', /.+/);
+    await expect(async () => {
+      await page.mouse.wheel(0, 10);
+      await expect(item(page, 10)).not.toHaveAttribute('data-glmrh-draft-reveal', /.+/, { timeout: 300 });
+    }).toPass({ timeout: 5000 });
+    await expect(page.locator('body')).not.toHaveAttribute('data-scrolled-to', /.+/);
+  });
+
+  test('комментарий уже отрисован или не из диффа — переход оставляет GitLab', async ({ context, page, ext }) => {
+    await ext.enableOn('mergeRequests', HOST);
+    await openDrafts(context, page);
+    await page.evaluate('renderNotes("app/far.php")');
+    for (const id of [10, 20]) {
+      await link(page, id).click();
+      await expect(item(page, id)).not.toHaveAttribute('data-glmrh-draft-reveal', /.+/);
+    }
+    await expect(page.locator('body')).not.toHaveAttribute('data-scrolled-to', /.+/);
+  });
+});
+
 test('выключение фичи в настройках убирает кнопки без перезагрузки', async ({ context, page, ext }) => {
   await ext.enableOn('mergeRequests', HOST);
   await openMr(context, page);
