@@ -121,6 +121,14 @@ Settings import and export — as a file, via the clipboard or from a URL: a bac
 Works only on sites you add in the settings: access is requested for each site separately.
 No data is collected: settings stay in your browser, pages are processed locally.
 
+### Что нового в 1.15.0 / What's new in 1.15.0
+
+RU:
+• Merge requests: удаление отдельного черновика комментария в панели «Submit your review» — второй клик подтверждает, остальные черновики остаются.
+
+EN:
+• Merge requests: delete a single pending comment in the "Submit your review" panel — a second click confirms, other pending comments stay.
+
 ### Что нового в 1.14.0 / What's new in 1.14.0
 
 RU:
@@ -407,6 +415,13 @@ on these sites and the page content is not read.
 
 1. Поднять `version` в `manifest.json` (Web Store не принимает повторно ту же версию).
 2. `./scripts/build.sh` → загрузить `dist/dev-helper-<version>.zip`.
+
+### Для 1.15.0 в Developer Dashboard
+
+- Новых разрешений нет. Permission justification — обновить **scripting** из этого файла (удаление черновика комментария).
+- Privacy policy — опубликованный `PRIVACY.md` должен быть версии от 2026-12-23.
+- Description — дописать строку про удаление отдельного черновика комментария (тексты выше),
+  при желании — блок «Что нового в 1.15.0».
 
 ### Для 1.8.0 в Developer Dashboard
 
