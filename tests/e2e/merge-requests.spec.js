@@ -314,6 +314,25 @@ test.describe('удаление черновика комментария', () =
     expect(deleted).toEqual(['10']);
   });
 
+  test('длинный путь к файлу не выталкивает кнопку за край панели', async ({ context, page, ext }) => {
+    await ext.enableOn('mergeRequests', HOST);
+    const path = 'packages/example/src/components/very-long-directory-name/nested/VeryLongComponentName.js';
+    await openMr(context, page, { ...MR, drafts: [{ id: 10, text: 'question: '.repeat(30), path }] });
+    const button = page.locator(DELETE_BTN);
+    const right = (locator) => locator.evaluate((el) => el.getBoundingClientRect().right);
+    const edge = await right(page.locator('.merge-request-review-drawer'));
+
+    await expect(button).toBeVisible();
+    expect(await right(button)).toBeLessThanOrEqual(edge);
+    await button.click();
+    await expect(button).toHaveText('Удалить?');
+    expect(await right(button)).toBeLessThanOrEqual(edge);
+
+    const lineNumber = page.locator('[data-testid="preview-item-header"] .gl-button-text > span').last();
+    const buttonLeft = await button.evaluate((el) => el.getBoundingClientRect().left);
+    expect(await right(lineNumber)).toBeLessThanOrEqual(buttonLeft);
+  });
+
   test('двойной клик не удаляет', async ({ context, page, ext }) => {
     await ext.enableOn('mergeRequests', HOST);
     const deleted = trackDeletes(page);

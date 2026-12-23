@@ -19,9 +19,26 @@ function mrUrl(iid = 12) {
 
 function reviewPanel(iid, drafts) {
   if (!drafts.length) return '';
-  const items = drafts.map(({ id, text }) =>
-    '<div class="pending-review-item" data-id="' + id + '" style="display: flex"><p>' + escapeHtml(text) + '</p></div>').join('');
-  return `<div class="merge-request-review-drawer">${items}</div>
+  const items = drafts.map(({ id, text, path = 'app/a.php' }) => `
+    <div class="pending-review-item" data-id="${id}">
+      <div class="review-comment-icon"></div>
+      <div class="draft-body">
+        <button type="button" class="btn btn-link gl-button" data-testid="preview-item-header">
+          <span class="gl-button-text"><span class="gl-truncate">${escapeHtml(path)}</span> :<span>42</span></span>
+        </button>
+        <p>${escapeHtml(text)}</p>
+      </div>
+    </div>`).join('');
+  return `<style>
+    .merge-request-review-drawer { width: 400px; overflow-x: hidden; }
+    .pending-review-item { position: relative; display: flex; gap: 8px; }
+    .review-comment-icon { width: 24px; height: 24px; }
+    .draft-body { display: flex; flex-direction: column; }
+    .draft-body .gl-button { display: inline-flex; padding: 0; white-space: nowrap; }
+    .draft-body .gl-button-text, .gl-truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .draft-body p { overflow-wrap: anywhere; }
+  </style>
+  <div class="merge-request-review-drawer">${items}</div>
   <script>
     const store = {
       drafts: ${JSON.stringify(drafts)},
