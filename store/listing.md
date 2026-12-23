@@ -121,6 +121,14 @@ Settings import and export — as a file, via the clipboard or from a URL: a bac
 Works only on sites you add in the settings: access is requested for each site separately.
 No data is collected: settings stay in your browser, pages are processed locally.
 
+### Что нового в 1.15.2 / What's new in 1.15.2
+
+RU:
+• Merge requests: клик по черновику комментария в панели «Submit your review» прокручивает к нему, даже если его файл ещё не отрисован.
+
+EN:
+• Merge requests: clicking a pending comment in the "Submit your review" panel scrolls to it even if its file is not rendered yet.
+
 ### Что нового в 1.15.1 / What's new in 1.15.1
 
 RU:
@@ -424,6 +432,10 @@ on these sites and the page content is not read.
 
 1. Поднять `version` в `manifest.json` (Web Store не принимает повторно ту же версию).
 2. `./scripts/build.sh` → загрузить `dist/dev-helper-<version>.zip`.
+
+### Для 1.15.2 в Developer Dashboard
+
+- Новых разрешений нет. Permission justification — обновить **scripting** из этого файла (переход к черновику комментария).
 
 ### Для 1.15.0 в Developer Dashboard
 
