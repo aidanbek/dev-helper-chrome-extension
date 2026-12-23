@@ -121,6 +121,14 @@ Settings import and export — as a file, via the clipboard or from a URL: a bac
 Works only on sites you add in the settings: access is requested for each site separately.
 No data is collected: settings stay in your browser, pages are processed locally.
 
+### Что нового в 1.15.1 / What's new in 1.15.1
+
+RU:
+• Merge requests: кнопка удаления черновика комментария больше не уезжает за край панели, если путь к файлу длинный.
+
+EN:
+• Merge requests: the delete button of a pending comment no longer slides off the panel when the file path is long.
+
 ### Что нового в 1.15.0 / What's new in 1.15.0
 
 RU:
