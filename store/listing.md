@@ -123,6 +123,14 @@ Settings import and export — as a file, via the clipboard or from a URL: a bac
 Works only on sites you add in the settings: access is requested for each site separately.
 No data is collected: settings stay in your browser, pages are processed locally.
 
+### Что нового в 1.16.0 / What's new in 1.16.0
+
+RU:
+• Merge requests: черновики комментариев в диффе и тредах можно свернуть по одному или скрыть все сразу; их цвет — нейтральный вместо оранжевого.
+
+EN:
+• Merge requests: collapse pending comments in the diff and threads one by one or hide them all at once; their color is neutral instead of orange.
+
 ### Что нового в 1.15.2 / What's new in 1.15.2
 
 RU:
@@ -434,6 +442,11 @@ on these sites and the page content is not read.
 
 1. Поднять `version` в `manifest.json` (Web Store не принимает повторно ту же версию).
 2. `./scripts/build.sh` → загрузить `dist/dev-helper-<version>.zip`.
+
+### Для 1.16.0 в Developer Dashboard
+
+- Новых разрешений нет, Permission justification не меняется.
+- Description — дописать строку про сворачивание и скрытие черновиков комментариев (тексты выше).
 
 ### Для 1.15.2 в Developer Dashboard
 
