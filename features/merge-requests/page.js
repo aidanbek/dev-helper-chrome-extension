@@ -213,6 +213,10 @@
   const ICON_MERGE_REQUEST = 'merge-request';
   const ICON_DOC_CHANGES = 'doc-changes';
   const ICON_REMOVE = 'remove';
+  const ICON_CHEVRON_DOWN = 'chevron-down';
+  const ICON_CHEVRON_RIGHT = 'chevron-right';
+  const ICON_EYE = 'eye';
+  const ICON_EYE_SLASH = 'eye-slash';
 
   // Фолбэк, если спрайт иконок GitLab на странице не нашёлся
   const FALLBACK_ICON_PATHS = {
@@ -234,6 +238,13 @@
     [ICON_REMOVE]:
       'M6 1h4a1 1 0 0 1 1 1v1h3v1.5h-1V13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4.5H2V3h3V2a1 1 0 0 1 1-1Z' +
       'M4.5 4.5V13a.5.5 0 0 0 .5.5h6a.5.5 0 0 0 .5-.5V4.5h-7ZM6 6h1.25v6H6V6ZM8.75 6H10v6H8.75V6Z',
+    [ICON_CHEVRON_DOWN]: 'M3.5 5 8 9.5 12.5 5l1 1L8 11.5 2.5 6l1-1Z',
+    [ICON_CHEVRON_RIGHT]: 'M5 3.5 9.5 8 5 12.5l1 1L11.5 8 6 2.5l-1 1Z',
+    [ICON_EYE]:
+      'M8 3c3.5 0 6 2.5 7 5-1 2.5-3.5 5-7 5S2 10.5 1 8c1-2.5 3.5-5 7-5Zm0 1.5C5.5 4.5 3.6 6.1 2.650 8 3.6 9.9 5.5 11.5 8 11.5S12.4 9.9 13.350 8C12.4 6.1 10.5 4.5 8 4.5ZM8 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z',
+    [ICON_EYE_SLASH]:
+      'M8 3c3.5 0 6 2.5 7 5-1 2.5-3.5 5-7 5S2 10.5 1 8c1-2.5 3.5-5 7-5Zm0 1.5C5.5 4.5 3.6 6.1 2.650 8 3.6 9.9 5.5 11.5 8 11.5S12.4 9.9 13.350 8C12.4 6.1 10.5 4.5 8 4.5ZM8 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z' +
+      'M2.5 1.5 14.5 13.5l-1 1L1.5 2.5Z',
     // Лист с «+» и «−»
     [ICON_DOC_CHANGES]:
       'M3 1h6.5L13 4.5V15H3V1Zm1.5 1.5v11h7V5.5H8.5v-3h-4ZM7.25 5v1.5h-1.5V8h1.5v1.5h1.5V8h1.5V6.5h-1.5V5h-1.5Z' +
@@ -292,9 +303,13 @@
     ACTIONS_ID,
     BTN_ID,
     CONFLICT_ID,
+    ICON_CHEVRON_DOWN,
+    ICON_CHEVRON_RIGHT,
     ICON_COPY,
     ICON_DOC_CHANGES,
     ICON_EXTERNAL,
+    ICON_EYE,
+    ICON_EYE_SLASH,
     ICON_MERGE_REQUEST,
     ICON_REMOVE,
     ICON_WARNING,

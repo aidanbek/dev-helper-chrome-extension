@@ -338,3 +338,35 @@
   overflow-wrap: anywhere;
   text-align: left;
 }
+
+.draft-note[data-glmrh-draft-collapsed]:not(.is-editing) .timeline-discussion-body,
+.draft-note[data-glmrh-draft-collapsed]:not(.is-editing) [data-testid="multiline-comment"] {
+  display: none !important;
+}
+
+.glmrh-drafts-toggle-all {
+  margin-left: 8px;
+}
+
+:has(> .glmrh-drafts-toggle-all) {
+  white-space: nowrap;
+}
+
+.diff-grid-drafts:has(.glmrh-draft-toggle),
+.diff-grid-drafts:has(.glmrh-draft-toggle) :is(.notes-content, .content, .note-wrapper, .draft-notes),
+.draft-note:has(.glmrh-draft-toggle),
+.draft-note:has(.glmrh-draft-toggle) .timeline-entry-inner {
+  border-color: var(--gl-border-color-default, #dcdcde) !important;
+  background-color: var(--gl-background-color-subtle, #fbfafd) !important;
+}
+
+.draft-note:has(.glmrh-draft-toggle):not(:target, .target) .timeline-content {
+  border-color: var(--gl-border-color-default, #dcdcde) !important;
+  background-color: var(--gl-background-color-subtle, #fbfafd) !important;
+}
+
+[data-glmrh-drafts-hidden] .diff-grid-drafts:not(:has(.draft-note.is-editing)),
+[data-glmrh-drafts-hidden] .diff-discussions:has(> .notes > .draft-note:not(.is-editing)),
+[data-glmrh-drafts-hidden] .draft-note:not(.is-editing) {
+  display: none !important;
+}

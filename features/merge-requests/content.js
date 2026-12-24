@@ -18,6 +18,7 @@
   let stageButtonEnabled = feature.defaults.stageButton;
   let prefixButtonsEnabled = feature.defaults.commentPrefixButtons;
   let draftButtonsEnabled = feature.defaults.draftDeleteButtons;
+  let draftCollapseEnabled = feature.defaults.draftCollapseButtons;
   MR.mergeConfirmEnabled = feature.defaults.mergeConfirm;
   let sizeBlockEnabled = feature.defaults.sizeBlock;
   MR.myUsernames = [];
@@ -50,6 +51,10 @@
     return MR.enabled && MR.isMrPage() && draftButtonsEnabled;
   }
 
+  function draftCollapseOnThisMr() {
+    return MR.enabled && MR.isMrPage() && draftCollapseEnabled;
+  }
+
   function applySettings(values) {
     MR.settings = { ...(MR.settings || feature.defaults), ...values };
     if ('enabled' in values) MR.enabled = !!values.enabled;
@@ -59,6 +64,7 @@
     if ('stageButton' in values) stageButtonEnabled = !!values.stageButton;
     if ('commentPrefixButtons' in values) prefixButtonsEnabled = !!values.commentPrefixButtons;
     if ('draftDeleteButtons' in values) draftButtonsEnabled = !!values.draftDeleteButtons;
+    if ('draftCollapseButtons' in values) draftCollapseEnabled = !!values.draftCollapseButtons;
     if ('mergeConfirm' in values) MR.mergeConfirmEnabled = !!values.mergeConfirm;
     if ('sizeBlock' in values) sizeBlockEnabled = !!values.sizeBlock;
     if ('protectedBranches' in values) MR.protectedPatterns = MR.branchPatterns(values.protectedBranches);
@@ -88,6 +94,8 @@
     else MR.unmountPrefixes();
     if (draftsOnThisMr()) MR.mountDraftButtons();
     else MR.unmountDraftButtons();
+    if (draftCollapseOnThisMr()) MR.mountDraftCollapse();
+    else MR.unmountDraftCollapse();
     if (MR.enabled && listButtonsEnabled) MR.mountListButtons();
     else MR.unmountListButtons();
   }

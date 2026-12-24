@@ -17,6 +17,27 @@ function mrUrl(iid = 12) {
   return ORIGIN + '/' + PROJECT + '/-/merge_requests/' + iid;
 }
 
+function draftNote({ id, text }) {
+  return `<div class="diff-grid-drafts"><ul class="notes draft-notes"><li id="note_${id}" class="note draft-note" data-testid="draft-note">
+    <div class="timeline-content"><div class="note-header">
+      <div class="note-header-info">jdoe <span class="gl-badge">Pending</span></div>
+      <div class="note-actions"><button type="button" class="js-note-edit">Edit</button></div>
+    </div>
+    <div class="timeline-discussion-body"><div class="note-text">${escapeHtml(text)}</div></div></div>
+  </li></ul></div>`;
+}
+
+function reviewButton(count) {
+  return `<div data-testid="review-drawer-toggle"><button type="button" class="btn gl-button" data-testid="review-drawer-toggle">
+    Your review ${count ? '<span data-testid="reviewer-drawer-drafts-count-badge">' + count + '</span>' : ''}
+  </button></div>`;
+}
+
+function draftNotesBlock(notes) {
+  return notes ? '<style>.draft-note, .timeline-content { border: 1px solid orange; background: orange; }</style>' +
+    reviewButton(notes.length) + '<div id="draft-notes">' + notes.map(draftNote).join('') + '</div>' : '';
+}
+
 function reviewPanel(iid, drafts) {
   if (!drafts.length) return '';
   const items = drafts.map(({ id, text, path = 'app/a.php' }) => `
@@ -84,7 +105,8 @@ function reviewPanel(iid, drafts) {
 // approvals — сколько аватарок в блоке апрувов, unresolved — нерешённых тредов
 // labels — метки в сайдбаре (ссылки на список MR с фильтром, как у GitLab), descriptionLabels — такие же ссылки в описании
 function mrPage({
-  iid = 12, title, author = 'jdoe', source, target = 'develop', approvals = 0, unresolved = 0, labels = [], descriptionLabels = [], drafts = []
+  iid = 12, title, author = 'jdoe', source, target = 'develop', approvals = 0, unresolved = 0, labels = [], descriptionLabels = [], drafts = [],
+  draftNotes = null
 }) {
   const avatars = Array.from({ length: approvals }, (_, i) =>
     '<a href="/approver' + i + '"><img class="avatar" alt=""></a>').join('');
@@ -115,6 +137,7 @@ function mrPage({
       <button type="button" class="btn" data-testid="merge-button" onclick="document.body.dataset.merged = 'yes'">Merge</button>
     </div>
   </div>
+  ${draftNotesBlock(draftNotes)}
   ${reviewPanel(iid, drafts)}
 </body>
 </html>`;
@@ -166,4 +189,4 @@ async function fakeGitlab(context, { conflicts = false, diffFiles = DIFF_FILES, 
   return mrUrl(mr.iid);
 }
 
-module.exports = { HOST, ORIGIN, PROJECT, mrUrl, mrPage, fakeGitlab };
+module.exports = { HOST, ORIGIN, PROJECT, draftNote, mrUrl, mrPage, fakeGitlab };

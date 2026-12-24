@@ -30,6 +30,7 @@ Merge requests (GitLab, включая self-hosted):
 • Размер MR в шапке: метка S / M / L / XL, сколько файлов изменено, добавлено и удалено, сколько строк +/−.
 • Кнопки префиксов комментариев (blocking:, nit: — свои, со своими цветами): префикс в начало комментария в один клик.
 • Удаление отдельного черновика комментария прямо в панели «Submit your review», а не всего ревью сразу.
+• Черновики комментариев в диффе и тредах: сворачивание по одному, скрытие всех сразу, нейтральный цвет вместо оранжевого.
 • Защита от случайного мержа в main, master, production и другие ветки из списка: кнопки Merge красные,
   мерж — только после подтверждения с 10-секундным отсчётом.
 
@@ -85,6 +86,7 @@ Merge requests (GitLab, including self-hosted):
 • MR size in the header: S / M / L / XL label, files changed, added and deleted, lines +/−.
 • Comment prefix buttons (blocking:, nit: — your own, in your own colors): put a prefix at the start of a comment in one click.
 • Delete a single pending comment right in the "Submit your review" panel instead of discarding the whole review.
+• Collapse pending comments in the diff and threads one by one or hide them all at once; neutral color instead of orange.
 • Protection against accidental merges into main, master, production and other branches from your list: Merge buttons
   turn red, and merging needs a confirmation with a 10-second countdown.
 

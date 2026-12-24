@@ -1,6 +1,6 @@
 // Фича «Merge requests» на фейковом GitLab.
 const { test, expect } = require('./support/fixtures');
-const { HOST, ORIGIN, fakeGitlab } = require('./support/gitlab');
+const { HOST, ORIGIN, draftNote, fakeGitlab } = require('./support/gitlab');
 
 const COPY_BTN = '#glmrh-copy-btn';
 const JIRA_BTN = '#glmrh-jira-btn';
@@ -382,6 +382,101 @@ test.describe('удаление черновика комментария', () =
     await expect(page.locator(DELETE_BTN)).toHaveCount(3);
     await ext.setStorage({ 'mergeRequests.draftDeleteButtons': false });
     await expect(page.locator(DELETE_BTN)).toHaveCount(0);
+  });
+});
+
+test.describe('сворачивание черновиков', () => {
+  const NOTES = [{ id: 10, text: 'nit: rename' }, { id: 20, text: 'question: why' }];
+  const text = (page, id) => page.locator('#note_' + id + ' .note-text');
+  const toggle = (page, id) => page.locator('#note_' + id + ' .glmrh-draft-toggle');
+  const toggleAll = (page) => page.locator('.glmrh-drafts-toggle-all');
+
+  async function openNotes(context, page, ext, draftNotes = NOTES) {
+    await ext.enableOn('mergeRequests', HOST);
+    await openMr(context, page, { ...MR, draftNotes });
+  }
+
+  test('стрелка сворачивает и разворачивает один черновик', async ({ context, page, ext }) => {
+    await openNotes(context, page, ext);
+    await toggle(page, 10).click();
+    await expect(text(page, 10)).toBeHidden();
+    await expect(page.locator('#note_10 .note-header-info')).toBeVisible();
+    await expect(text(page, 20)).toBeVisible();
+    await expect(toggle(page, 10)).toHaveAttribute('aria-expanded', 'false');
+    await toggle(page, 10).click();
+    await expect(text(page, 10)).toBeVisible();
+    await expect(toggle(page, 10)).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  test('общая кнопка скрывает все черновики целиком, в том числе отрисованные позже', async ({ context, page, ext }) => {
+    await openNotes(context, page, ext);
+    await expect(page.locator('button[data-testid="review-drawer-toggle"] + .glmrh-drafts-toggle-all')).toBeVisible();
+    await toggle(page, 20).click();
+    await toggleAll(page).click();
+    for (const id of [10, 20]) await expect(page.locator('#note_' + id)).toBeHidden();
+    await expect(page.locator('.diff-grid-drafts').first()).toBeHidden();
+    const rerendered = [...NOTES, { id: 30, text: 'nit: far' }].map(draftNote).join('');
+    await page.locator('#draft-notes').evaluate((el, html) => { el.innerHTML = html; }, rerendered);
+    await expect(toggle(page, 30)).toHaveCount(1);
+    await expect(page.locator('#note_30')).toBeHidden();
+
+    await toggleAll(page).click();
+    for (const id of [10, 30]) await expect(text(page, id)).toBeVisible();
+    await expect(page.locator('#note_20')).toBeVisible();
+    await expect(text(page, 20)).toBeHidden();
+  });
+
+  test('правка скрытого черновика и клик в панели ревью показывают его', async ({ context, page, ext }) => {
+    await ext.enableOn('mergeRequests', HOST);
+    await openMr(context, page, { ...MR, draftNotes: NOTES, drafts: NOTES });
+    await toggleAll(page).click();
+    await expect(page.locator('#note_10')).toBeHidden();
+    await page.locator('#note_10').evaluate((el) => el.classList.add('is-editing'));
+    await expect(page.locator('#note_10')).toBeVisible();
+    await expect(page.locator('#note_20')).toBeHidden();
+    await page.locator('.pending-review-item[data-id="20"] [data-testid="preview-item-header"]').click();
+    await expect(page.locator('#note_20')).toBeVisible();
+  });
+
+  test('правка свёрнутого черновика показывает форму', async ({ context, page, ext }) => {
+    await openNotes(context, page, ext);
+    await toggle(page, 10).click();
+    await expect(text(page, 10)).toBeHidden();
+    await page.locator('#note_10').evaluate((el) => el.classList.add('is-editing'));
+    await expect(text(page, 10)).toBeVisible();
+    await page.locator('#note_10').evaluate((el) => el.classList.remove('is-editing'));
+    await expect(text(page, 10)).toBeHidden();
+  });
+
+  test('цвет черновика нейтральный, переход по ссылке не перекрашивается', async ({ context, page, ext }) => {
+    const orange = 'rgb(255, 165, 0)';
+    const note = page.locator('#note_10');
+    const content = note.locator('.timeline-content');
+    await openNotes(context, page, ext);
+    for (const el of [note, content]) {
+      await expect(el).toHaveCSS('background-color', 'rgb(251, 250, 253)');
+      await expect(el).toHaveCSS('border-top-color', 'rgb(220, 220, 222)');
+    }
+    await page.evaluate(() => { location.hash = 'note_10'; });
+    await expect(content).toHaveCSS('background-color', orange);
+    await ext.setStorage({ 'mergeRequests.draftCollapseButtons': false });
+    await expect(note).toHaveCSS('background-color', orange);
+  });
+
+  test('без черновиков общей кнопки нет', async ({ context, page, ext }) => {
+    await openNotes(context, page, ext, []);
+    await expect(page.locator(COPY_BTN)).toBeVisible();
+    await expect(toggleAll(page)).toHaveCount(0);
+  });
+
+  test('выключение в настройках разворачивает черновики и убирает кнопки', async ({ context, page, ext }) => {
+    await openNotes(context, page, ext);
+    await toggleAll(page).click();
+    await expect(text(page, 10)).toBeHidden();
+    await ext.setStorage({ 'mergeRequests.draftCollapseButtons': false });
+    await expect(text(page, 10)).toBeVisible();
+    await expect(toggle(page, 10)).toHaveCount(0);
+    await expect(toggleAll(page)).toHaveCount(0);
   });
 });
 

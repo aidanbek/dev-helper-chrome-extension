@@ -16,6 +16,7 @@
       'у большого MR — вопрос, можно ли его разбить. ' +
       'Кнопки префиксов из настроек (например, blocking или nit) в форме комментария ставят префикс в начало комментария. ' +
       'В панели «Submit your review» у каждого черновика комментария — кнопка удаления. ' +
+      'Черновики в диффе и тредах сворачиваются по одному и скрываются все сразу, их цвет — нейтральный. ' +
       'Мерж в защищённую ветку (main, master, production…) — только после подтверждения, её бейдж в шапке MR красный.',
     background: ['features/merge-requests/background.js'],
     // Content script регистрирует background на хостах из настройки hosts, к которым выдан доступ
@@ -38,6 +39,7 @@
         'features/merge-requests/list.js',
         'features/merge-requests/comment-prefixes.js',
         'features/merge-requests/drafts.js',
+        'features/merge-requests/draft-collapse.js',
         'features/merge-requests/merge-confirm.js',
         'features/merge-requests/content.js'
       ],
@@ -74,6 +76,7 @@
       commentPrefixes: [],
       commentPrefixBold: true,
       draftDeleteButtons: true,
+      draftCollapseButtons: true,
       mergeConfirm: true,
       // Шаблоны через запятую, «*» — любые символы
       protectedBranches: 'main, master, production, prod, release/*'
