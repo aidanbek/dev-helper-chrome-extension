@@ -370,3 +370,58 @@
 [data-glmrh-drafts-hidden] .draft-note:not(.is-editing) {
   display: none !important;
 }
+
+#glmrh-list-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--gl-border-color-default, #dcdcde);
+}
+
+.glmrh-list-filter,
+.glmrh-list-filter:hover {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gl-text-color-default, #3a383f);
+  text-decoration: none;
+}
+
+.glmrh-list-filter-track {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  border-radius: 9px;
+  background: #89888d;
+  transition: background .15s;
+}
+
+.glmrh-list-filter-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.glmrh-list-filter:hover .glmrh-list-filter-track {
+  background: #626168;
+}
+
+.glmrh-list-filter[aria-checked="true"] .glmrh-list-filter-track {
+  background: #1f75cb;
+}
+
+.glmrh-list-filter[aria-checked="true"]:hover .glmrh-list-filter-track {
+  background: #0b5cad;
+}
+
+.glmrh-list-filter[aria-checked="true"] .glmrh-list-filter-track::after {
+  left: 16px;
+}

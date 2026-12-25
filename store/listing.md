@@ -22,6 +22,7 @@ Merge requests (GitLab, включая self-hosted):
 • Пока MR в статусе Draft или с конфликтами, кнопка неактивна; когда MR апрувнут и все треды решены — показывает «MR апрувнут».
 • Предупреждение «Есть конфликты», если MR конфликтует с целевой веткой.
 • Иконка копирования в списках MR — без открытия самого MR.
+• Быстрые фильтры над списком MR: мои, без моих апрувов, убрать черновики.
 • Настраиваемый шаблон текста: {title}, {url}, {iid}, {project}, {branch}, {author}.
 • Горячая клавиша Alt+Shift+C.
 • Фильтр «только мои MR».
@@ -78,6 +79,7 @@ Merge requests (GitLab, including self-hosted):
 • Disabled while the MR is a Draft or has merge conflicts; shows "MR approved" once it is approved and all threads are resolved.
 • "Has conflicts" warning when the MR conflicts with its target branch.
 • Copy icon in MR lists, no need to open the MR.
+• Quick filters above the MR list: mine, not approved by me, hide drafts.
 • Customizable text template: {title}, {url}, {iid}, {project}, {branch}, {author}.
 • Alt+Shift+C hotkey.
 • "Only my MRs" filter.

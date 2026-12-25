@@ -1,6 +1,6 @@
 // Фича «Merge requests» на фейковом GitLab.
 const { test, expect } = require('./support/fixtures');
-const { HOST, ORIGIN, draftNote, fakeGitlab } = require('./support/gitlab');
+const { HOST, ORIGIN, PROJECT, draftNote, fakeGitlab } = require('./support/gitlab');
 
 const COPY_BTN = '#glmrh-copy-btn';
 const JIRA_BTN = '#glmrh-jira-btn';
@@ -629,5 +629,80 @@ test.describe('мерж в защищённую ветку', () => {
     await page.locator('[data-testid="merge-button"]').click();
     await expect(page.locator(MERGE_MODAL)).toHaveCount(0);
     await expect(page.locator('body')).toHaveAttribute('data-merged', 'yes');
+  });
+});
+
+test.describe('быстрые фильтры списка MR', () => {
+  const LIST_URL = ORIGIN + '/' + PROJECT + '/-/merge_requests';
+  const FILTERS = '#glmrh-list-filters';
+
+  async function openList(context, page, query = '', list = {}) {
+    await fakeGitlab(context, { ...MR, list });
+    await page.goto(LIST_URL + query);
+  }
+
+  const filter = (page, name) => page.locator(FILTERS).getByRole('switch', { name, exact: true });
+  const params = (page) => [...new URL(page.url()).searchParams];
+
+  test('складываются, сохраняют остальные условия и сбрасывают страницу', async ({ context, page, ext }) => {
+    await ext.enableOn('mergeRequests', HOST);
+    await openList(context, page, '?state=opened&sort=updated_desc&page_after=abc&first_page_size=20');
+
+    await filter(page, 'Мои MR').click();
+    await expect(filter(page, 'Мои MR')).toHaveAttribute('aria-checked', 'true');
+    await filter(page, 'Без моих апрувов').click();
+    await expect(filter(page, 'Без моих апрувов')).toHaveAttribute('aria-checked', 'true');
+    await filter(page, 'Убрать черновики').click();
+    await expect(filter(page, 'Убрать черновики')).toHaveAttribute('aria-checked', 'true');
+
+    expect(params(page)).toEqual([
+      ['state', 'opened'], ['sort', 'updated_desc'],
+      ['author_username', 'jdoe'], ['not[approved_by_usernames][]', 'jdoe'], ['draft', 'no']
+    ]);
+  });
+
+  test('повторное переключение снимает фильтр, в том числе пробелом', async ({ context, page, ext }) => {
+    await ext.enableOn('mergeRequests', HOST);
+    await openList(context, page, '?draft=yes');
+    await expect(filter(page, 'Убрать черновики')).toHaveAttribute('aria-checked', 'false');
+
+    await filter(page, 'Убрать черновики').click();
+    await expect(filter(page, 'Убрать черновики')).toHaveAttribute('aria-checked', 'true');
+    expect(params(page)).toEqual([['draft', 'no']]);
+    await filter(page, 'Убрать черновики').press('Space');
+    await expect(filter(page, 'Убрать черновики')).toHaveAttribute('aria-checked', 'false');
+    expect(params(page)).toEqual([]);
+  });
+
+  test('учитывают фильтр, выбранный в поиске GitLab без перезагрузки', async ({ context, page, ext }) => {
+    await ext.enableOn('mergeRequests', HOST);
+    await openList(context, page);
+    await expect(filter(page, 'Убрать черновики')).toBeVisible();
+
+    await page.evaluate(() => {
+      history.pushState(null, '', '?draft=no');
+      document.querySelector('.issuable-list').append(document.createElement('li'));
+    });
+    await expect(filter(page, 'Убрать черновики')).toHaveAttribute('aria-checked', 'true');
+  });
+
+  test('без пользователя на странице берут username из настроек', async ({ context, page, ext }) => {
+    await ext.enableOn('mergeRequests', HOST, { myUsername: '@other' });
+    await openList(context, page, '', { username: '' });
+    await expect(filter(page, 'Мои MR')).toHaveAttribute('href', LIST_URL + '?author_username=other');
+    await expect(filter(page, 'Без моих апрувов')).toHaveAttribute('href', LIST_URL + '?not%5Bapproved_by_usernames%5D%5B%5D=other');
+  });
+
+  test('выключаются в настройках, на странице MR их нет', async ({ context, page, ext }) => {
+    await ext.enableOn('mergeRequests', HOST);
+    await openList(context, page);
+    await expect(page.locator(FILTERS)).toBeVisible();
+    await ext.setStorage({ 'mergeRequests.listFilters': false });
+    await expect(page.locator(FILTERS)).toHaveCount(0);
+
+    await ext.setStorage({ 'mergeRequests.listFilters': true });
+    await page.goto(LIST_URL + '/12');
+    await expect(page.locator(COPY_BTN)).toBeVisible();
+    await expect(page.locator(FILTERS)).toHaveCount(0);
   });
 });

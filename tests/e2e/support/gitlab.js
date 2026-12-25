@@ -143,6 +143,20 @@ function mrPage({
 </html>`;
 }
 
+function mrListPage({ username = 'jdoe' } = {}) {
+  return `<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Merge requests</title>
+<script>window.gon = {}; ${username ? 'gon.current_username=' + JSON.stringify(username) + ';' : ''}</script></head>
+<body>
+  <div class="issuable-list-container">
+    <div class="vue-filtered-search-bar-container"><input type="text"></div>
+    <ul class="issuable-list"></ul>
+  </div>
+</body>
+</html>`;
+}
+
 // Файлы MR для diffs_metadata.json: изменённый, новый, удалённый и переименованный
 const DIFF_FILES = [
   { old_path: 'app/a.php', new_path: 'app/a.php', new_file: false, deleted_file: false, added_lines: 10, removed_lines: 4 },
@@ -163,7 +177,7 @@ function diffsMetadata(files, realSize = String(files.length)) {
 
 // Подменяет GitLab в контексте. mr — параметры страницы MR (см. mrPage), conflicts — ответ widget.json,
 // diffFiles и realSize — diffs_metadata.json (diffsStatus — код ошибки вместо него), apiLabels — метки MR в ответе API
-async function fakeGitlab(context, { conflicts = false, diffFiles = DIFF_FILES, realSize, diffsStatus = 200, apiLabels = [], draftStatus = 200, ...mr }) {
+async function fakeGitlab(context, { conflicts = false, diffFiles = DIFF_FILES, realSize, diffsStatus = 200, apiLabels = [], draftStatus = 200, list = {}, ...mr }) {
   const pagePath = new URL(mrUrl(mr.iid)).pathname;
   const apiPath = '/api/v4/projects/' + encodeURIComponent(PROJECT) + '/merge_requests/' + (mr.iid || 12);
   await context.route(ORIGIN + '/**', (route) => {
@@ -180,6 +194,9 @@ async function fakeGitlab(context, { conflicts = false, diffFiles = DIFF_FILES, 
     if (pathname === pagePath + '/diffs_metadata.json') {
       if (diffsStatus !== 200) return route.fulfill({ status: diffsStatus, body: 'error' });
       return route.fulfill({ json: diffsMetadata(diffFiles, realSize) });
+    }
+    if (pathname === '/' + PROJECT + '/-/merge_requests') {
+      return route.fulfill({ contentType: 'text/html', body: mrListPage(list) });
     }
     if (pathname === pagePath) {
       return route.fulfill({ contentType: 'text/html', body: mrPage(mr) });

@@ -9,6 +9,7 @@
     description:
       'Кнопка «Отправить на ревью» на странице merge request и в списках MR: копирует название и ссылку, ' +
       'по желанию открывает топик в Telegram. Shift+клик инвертирует открытие Telegram. ' +
+      'Над списком MR — быстрые фильтры: мои, без моих апрувов, убрать черновики. ' +
       'Кнопка «Открыть задачу в Jira» — по ключу задачи из ветки или названия MR. ' +
       'Апрувнутый MR (апрувы и все треды решены) гасит «Отправить на ревью» ' +
       'и открывает кнопку «Создать MR на stage». ' +
@@ -37,6 +38,7 @@
         'features/merge-requests/size.js',
         'features/merge-requests/actions.js',
         'features/merge-requests/list.js',
+        'features/merge-requests/list-filters.js',
         'features/merge-requests/comment-prefixes.js',
         'features/merge-requests/drafts.js',
         'features/merge-requests/draft-collapse.js',
@@ -53,6 +55,7 @@
       boldTitle: true,
       hotkey: true,
       listButtons: true,
+      listFilters: true,
       openTelegram: true,
       telegramApp: true,
       defaultTopicUrl: '',

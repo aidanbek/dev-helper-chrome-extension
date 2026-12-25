@@ -13,6 +13,7 @@
   MR.settings = null;
   MR.enabled = false;
   let listButtonsEnabled = feature.defaults.listButtons;
+  let listFiltersEnabled = feature.defaults.listFilters;
   let hotkeyEnabled = feature.defaults.hotkey;
   let jiraButtonEnabled = feature.defaults.jiraButton;
   let stageButtonEnabled = feature.defaults.stageButton;
@@ -60,6 +61,7 @@
     if ('enabled' in values) MR.enabled = !!values.enabled;
     if ('hotkey' in values) hotkeyEnabled = !!values.hotkey;
     if ('listButtons' in values) listButtonsEnabled = !!values.listButtons;
+    if ('listFilters' in values) listFiltersEnabled = !!values.listFilters;
     if ('jiraButton' in values) jiraButtonEnabled = !!values.jiraButton;
     if ('stageButton' in values) stageButtonEnabled = !!values.stageButton;
     if ('commentPrefixButtons' in values) prefixButtonsEnabled = !!values.commentPrefixButtons;
@@ -98,6 +100,8 @@
     else MR.unmountDraftCollapse();
     if (MR.enabled && listButtonsEnabled) MR.mountListButtons();
     else MR.unmountListButtons();
+    if (MR.enabled && listFiltersEnabled) MR.mountListFilters();
+    else MR.unmountListFilters();
   }
 
   // GitLab перерисовывает шапку и список — держим кнопки на месте.
